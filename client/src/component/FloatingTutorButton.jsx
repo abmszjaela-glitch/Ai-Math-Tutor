@@ -6,7 +6,14 @@ const FloatingTutorButton = () => {
   const { pathname } = useLocation();
   const navigate = useNavigate();
 
-  if (pathname === "/map" || pathname === "/login") return null;
+  if (
+    pathname === "/map" ||
+    pathname === "/login" ||
+    pathname === "/SelectFriend" ||
+    pathname === "/tutor-session"
+  ) {
+    return null;
+  }
 
   return (
     <>
