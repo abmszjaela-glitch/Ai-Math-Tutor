@@ -471,7 +471,7 @@ const About = () => {
                   >
 
                     <motion.a
-                      href="/about"
+                      href="/start-learning"
                       className="theme-btn"
                       whileHover={{ scale: 1.06, y: -3 }}
                       whileTap={{ scale: 0.96 }}

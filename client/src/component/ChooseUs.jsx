@@ -241,7 +241,7 @@ const ChooseUs = () => {
   whileTap={{ scale: 0.96 }}
   transition={{ duration: 0.3, ease: easeOut }}
 >
-  <Link to="/start-learning" className="theme-btn">
+  <Link to="/SelectFriend" className="theme-btn">
     Start Learning Maths
     <AppIconFaArrowRight aria-hidden="true" />
   </Link>
