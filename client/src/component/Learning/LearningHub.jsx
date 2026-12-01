@@ -1,35 +1,95 @@
+
 import { Link } from "react-router-dom";
-import { Calculator, Shapes, BarChart3, Puzzle } from "lucide-react";
+import { Calculator, Shapes, BarChart3, Puzzle, ArrowUpRight } from "lucide-react";
 
 const subjects = [
-  { name: "Algebra", path: "/Algebra", icon: Calculator, description: "Expressions, equations, and number patterns." },
-  { name: "Measurement & Geometry", path: "/Measurement", icon: Shapes, description: "Shapes, area, perimeter, and measurement." },
-  { name: "Statistics & Probability", path: "/Statistics", icon: BarChart3, description: "Data, graphs, averages, and chance." },
-  { name: "Problem Solving", path: "/ProblemSolving", icon: Puzzle, description: "Real-world maths and step-by-step reasoning." },
+  {
+    name: "Algebra",
+    path: "/Algebra",
+    icon: Calculator,
+    description: "Expressions, equations, and number patterns.",
+    number: "01",
+  },
+  {
+    name: "Measurement & Geometry",
+    path: "/Measurement",
+    icon: Shapes,
+    description: "Shapes, area, perimeter, and measurement.",
+    number: "02",
+  },
+  {
+    name: "Statistics & Probability",
+    path: "/Statistics",
+    icon: BarChart3,
+    description: "Data, graphs, averages, and chance.",
+    number: "03",
+  },
+  {
+    name: "Problem Solving",
+    path: "/ProblemSolving",
+    icon: Puzzle,
+    description: "Real-world maths and step-by-step reasoning.",
+    number: "04",
+  },
 ];
 
 export default function LearningHub() {
   return (
-    <main style={{ minHeight: "100vh", padding: "48px 20px", background: "var(--color-page)", color: "var(--color-ink)" }}>
-      <div style={{ maxWidth: "980px", margin: "0 auto" }}>
-        <Link to="/" style={{ color: "var(--color-link)", fontWeight: 700 }}>← Home</Link>
-        <h1 style={{ margin: "18px 0 8px" }}>Choose a subject</h1>
-        <p style={{ margin: "0 0 28px", color: "var(--color-text)" }}>Open lessons for your grade and learn with the AI tutor.</p>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "18px" }}>
+    <main className="learning-hub">
+      <div className="learning-container">
+
+        <Link to="/" className="home-link">
+          <span>←</span> Home
+        </Link>
+
+        <header className="learning-header">
+          <span className="learning-label">YOUR LEARNING SPACE</span>
+          <h1>Choose a subject</h1>
+          <p>
+            Explore your lessons, practise new skills, and learn
+            mathematics with your AI tutor.
+          </p>
+        </header>
+
+        <section className="subject-grid">
           {subjects.map((subject) => {
             const Icon = subject.icon;
+
             return (
-              <Link key={subject.path} to={subject.path} style={{ textDecoration: "none", color: "inherit", padding: "22px", borderRadius: "18px", border: "1px solid var(--color-border)", background: "var(--color-surface)", boxShadow: "var(--shadow-card)" }}>
-                <div style={{ width: "44px", height: "44px", borderRadius: "14px", display: "grid", placeItems: "center", background: "var(--color-primary)", color: "var(--color-on-primary)" }}>
-                  <Icon size={21} />
+              <Link
+                key={subject.path}
+                to={subject.path}
+                className="subject-card"
+              >
+                <div className="card-top">
+                  <div className="subject-icon">
+                    <Icon size={25} strokeWidth={1.8} />
+                  </div>
+
+                  <span className="subject-number">
+                    {subject.number}
+                  </span>
                 </div>
-                <h2 style={{ fontSize: "18px", margin: "16px 0 8px" }}>{subject.name}</h2>
-                <p style={{ margin: 0, color: "var(--color-text)", lineHeight: 1.5 }}>{subject.description}</p>
-                <span style={{ display: "inline-flex", marginTop: "16px", color: "var(--color-link)", fontWeight: 700 }}>View lessons →</span>
+
+                <div className="card-content">
+                  <h2>{subject.name}</h2>
+                  <p>{subject.description}</p>
+                </div>
+
+                <div className="card-footer">
+                  <span>Explore lessons</span>
+                  <ArrowUpRight size={19} />
+                </div>
               </Link>
             );
           })}
+        </section>
+
+        <div className="learning-footer">
+          <span>Learn at your own pace.</span>
+          <span>Keep practising, keep growing.</span>
         </div>
+
       </div>
     </main>
   );
