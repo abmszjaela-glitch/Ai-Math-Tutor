@@ -1056,7 +1056,7 @@ const TutorSession = () => {
 
         @media (min-width: 901px) and (max-width: 1200px) {
           .ts-avatar-area {
-            height: 330px !important;
+            height: 280px !important;
           }
 
           .ts-avatar-stage {
