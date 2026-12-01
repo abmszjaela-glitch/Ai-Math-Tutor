@@ -1009,9 +1009,9 @@ const TutorSession = () => {
 
         .ts-header {
           justify-content: flex-start !important;
-          background: rgba(255, 255, 255, 0.94) !important;
-          backdrop-filter: blur(10px);
-          -webkit-backdrop-filter: blur(10px);
+          background: transparent !important;
+          backdrop-filter: none;
+          -webkit-backdrop-filter: none;
         }
 
         .ts-header-label {
@@ -1137,10 +1137,9 @@ const TutorSession = () => {
           alignItems: 'center',
           justifyContent: 'flex-start',
           padding: '12px 20px',
-          background: 'rgba(255, 255, 255, 0.72)',
-          backdropFilter: 'blur(6px)',
-          borderBottom: `4px solid ${profile.color}`,
-          boxShadow: '0 2px 10px var(--color-shadow)',
+          background: 'transparent',
+          borderBottom: 'none',
+          boxShadow: 'none',
           zIndex: 20,
         }}
       >
