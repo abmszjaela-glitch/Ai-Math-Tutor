@@ -1054,6 +1054,17 @@ const TutorSession = () => {
           }
         }
 
+        @media (min-width: 901px) and (max-width: 1200px) {
+          .ts-avatar-area {
+            height: 280px !important;
+          }
+
+          .ts-avatar-stage {
+            right: 6% !important;
+            top: 200px !important;
+          }
+        }
+
         @media (max-width: 900px) {
           .ts-header {
             padding: 8px 14px !important;
