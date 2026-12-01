@@ -1061,7 +1061,7 @@ const TutorSession = () => {
 
           .ts-avatar-stage {
             right: 6% !important;
-            top: 200px !important;
+            top: 220px !important;
           }
         }
 
