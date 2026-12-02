@@ -1,7 +1,7 @@
 import { API_URL } from '../config/api';
 import { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { AlertCircle, ArrowLeft, Mic, MicOff, Send, Sparkles, Volume2, VolumeX } from 'lucide-react';
+import { AlertCircle, ArrowLeft, Home, Mic, MicOff, Send, Sparkles, Volume2, VolumeX } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import TutorAvatar from './TutorAvatar';
 import { colors } from '../theme/colors';
@@ -1008,7 +1008,7 @@ const TutorSession = () => {
         }
 
         .ts-header {
-          justify-content: flex-start !important;
+          justify-content: space-between !important;
           background: transparent !important;
           backdrop-filter: none;
           -webkit-backdrop-filter: none;
@@ -1146,7 +1146,7 @@ const TutorSession = () => {
           flex: 'none',
           display: 'flex',
           alignItems: 'center',
-          justifyContent: 'flex-start',
+          justifyContent: 'space-between',
           padding: '12px 20px',
           background: 'transparent',
           borderBottom: 'none',
@@ -1177,6 +1177,34 @@ const TutorSession = () => {
         >
           <ArrowLeft size={18} />
           Back
+        </motion.button>
+
+        <motion.button
+          type="button"
+          onClick={() => navigate('/')}
+          whileHover={{ scale: 1.04 }}
+          whileTap={{ scale: 0.92 }}
+          className="focus-ring"
+          aria-label="Go to home"
+          title="Home"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '6px',
+            minHeight: '44px',
+            background: palette.paper,
+            border: `2px solid ${palette.mist}`,
+            color: palette.ink,
+            fontFamily: fontDisplay,
+            fontWeight: 700,
+            fontSize: '0.95rem',
+            cursor: 'pointer',
+            padding: '8px 16px 8px 10px',
+            borderRadius: '999px',
+          }}
+        >
+          <Home size={18} />
+          Home
         </motion.button>
 
         <div
