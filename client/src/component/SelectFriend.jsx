@@ -413,6 +413,95 @@ useEffect(() => {
   border-radius: 8px;
   background: var(--color-accent);
       }}
+
+        @media (min-width: 576px) and (max-width: 1200px) {
+          .select-friend-section {
+            padding: 84px 0 44px;
+          }
+
+          .select-friend-section .container {
+            padding-left: 24px;
+            padding-right: 24px;
+          }
+
+          .select-friend-heading {
+            margin-top: 28px !important;
+            margin-bottom: 20px !important;
+          }
+
+          .avatar-grid {
+            gap: 20px;
+            padding: 18px 0 24px;
+          }
+
+          .avatar-select-card {
+            min-height: 320px;
+            padding: 18px;
+            border-radius: 22px;
+          }
+
+          .avatar-select-image {
+            height: 210px;
+          }
+
+          .avatar-select-content {
+            margin-top: 18px !important;
+          }
+
+          .avatar-select-content h3 {
+            font-size: clamp(22px, 2.4vw, 27px);
+          }
+
+          .avatar-select-content p {
+            font-size: 16px;
+            line-height: 1.45;
+          }
+
+          .avatar-selected-badge {
+            width: 40px !important;
+            height: 40px !important;
+          }
+
+          .avatar-selected-badge svg {
+            width: 20px;
+            height: 20px;
+          }
+
+          .avatar-back-button {
+            top: 24px !important;
+            left: 24px !important;
+            min-height: 48px;
+            padding: 12px 18px !important;
+            font-size: 16px !important;
+          }
+
+          .avatar-sound-button {
+            top: 24px !important;
+            right: 24px !important;
+            width: 48px !important;
+            height: 48px !important;
+          }
+
+          .avatar-continue-button {
+            min-height: 60px;
+            padding: 16px 30px !important;
+            border-radius: 16px !important;
+            font-size: 1.1rem !important;
+          }
+        }
+
+        @media (min-width: 576px) and (max-width: 850px) {
+          .avatar-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+          }
+
+          .avatar-grid-item:last-child:nth-child(odd) {
+            grid-column: 1 / -1;
+            width: calc((100% - 20px) / 2);
+            justify-self: center;
+          }
+        }
+
         @media (max-width: 575px) {
           .select-friend-section {
             padding-top: 78px;
