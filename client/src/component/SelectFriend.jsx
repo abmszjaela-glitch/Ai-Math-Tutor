@@ -416,7 +416,18 @@ useEffect(() => {
 
         @media (min-width: 576px) and (max-width: 1200px) {
           .select-friend-section {
-            padding: 84px 0 44px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            box-sizing: border-box;
+            min-height: 100vh;
+            min-height: 100svh;
+            padding: 24px 0;
+          }
+
+          .select-friend-section > audio {
+            display: none;
           }
 
           .select-friend-section .container {
