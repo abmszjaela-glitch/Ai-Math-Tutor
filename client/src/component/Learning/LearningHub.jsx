@@ -6,7 +6,6 @@ import {
   Puzzle,
   ArrowUpRight,
   ArrowLeft,
-  Sparkles,
 } from "lucide-react";
 
 const subjects = [
@@ -40,125 +39,460 @@ const subjects = [
   },
 ];
 
+const styles = `
+  /* ================= COLORS (edit here) ================= */
+  .lh-page {
+    --lh-white: #FFFFFF;          /* main background (most of the page) */
+    --lh-ink: #1F1B2E;            /* headings */
+    --lh-text: #5B5670;           /* body text */
+
+    --lh-orange: #F26A1B;         /* accent: icons, buttons */
+    --lh-orange-dark: #D9540A;    /* hover state */
+    --lh-orange-text: #C2410C;    /* orange text (readable on white) */
+    --lh-orange-soft: #FFF3EA;    /* very light orange tint */
+
+    --lh-purple: #EFE9FC;         /* light purple: glow, chips, badges */
+    --lh-purple-deep: #6B4FC8;    /* text on purple */
+    --lh-purple-line: #E6DEF8;    /* subtle purple borders */
+
+    --lh-shadow: 0 1px 2px rgba(31, 27, 46, 0.04), 0 8px 24px rgba(107, 79, 200, 0.08);
+    --lh-shadow-hover: 0 14px 34px rgba(242, 106, 27, 0.18);
+  }
+
+  /* ================= BASE (laptop / desktop) ================= */
+  .lh-page {
+    position: relative;
+    box-sizing: border-box;
+    min-height: 100vh;
+    min-height: 100dvh;
+    overflow: hidden;
+    background: var(--lh-white);
+    color: var(--lh-ink);
+    padding:
+      calc(clamp(20px, 4vw, 56px) + env(safe-area-inset-top, 0px))
+      calc(clamp(16px, 4vw, 40px) + env(safe-area-inset-right, 0px))
+      calc(clamp(24px, 4vw, 56px) + env(safe-area-inset-bottom, 0px))
+      calc(clamp(16px, 4vw, 40px) + env(safe-area-inset-left, 0px));
+  }
+
+  .lh-page *,
+  .lh-page *::before,
+  .lh-page *::after {
+    box-sizing: border-box;
+  }
+
+  /* soft purple glows (decor only) */
+  .lh-glow {
+    position: absolute;
+    z-index: 0;
+    border-radius: 50%;
+    pointer-events: none;
+    filter: blur(2px);
+  }
+
+  .lh-glow-top {
+    top: -140px;
+    right: -120px;
+    width: clamp(260px, 40vw, 520px);
+    height: clamp(260px, 40vw, 520px);
+    background: radial-gradient(circle, var(--lh-purple) 0%, rgba(239, 233, 252, 0) 70%);
+  }
+
+  .lh-glow-bottom {
+    bottom: -160px;
+    left: -140px;
+    width: clamp(240px, 36vw, 460px);
+    height: clamp(240px, 36vw, 460px);
+    background: radial-gradient(circle, var(--lh-orange-soft) 0%, rgba(255, 243, 234, 0) 70%);
+  }
+
+  .lh-wrap {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: 1180px;
+    margin: 0 auto;
+  }
+
+  /* ---------- Back link ---------- */
+  .lh-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 0 16px 0 12px;
+    border-radius: 999px;
+    border: 1.5px solid var(--lh-purple-line);
+    background: var(--lh-white);
+    color: var(--lh-ink);
+    font-size: 14px;
+    font-weight: 700;
+    text-decoration: none;
+    transition: border-color 0.2s ease, color 0.2s ease, transform 0.2s ease;
+  }
+
+  .lh-back:active {
+    transform: scale(0.97);
+  }
+
+  /* ---------- Header ---------- */
+  .lh-header {
+    max-width: 640px;
+    margin: clamp(24px, 4vw, 40px) 0 clamp(24px, 4vw, 44px);
+  }
+
+  .lh-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 14px;
+    padding: 7px 14px;
+    border-radius: 999px;
+    background: var(--lh-purple);
+    color: var(--lh-purple-deep);
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 1.4px;
+  }
+
+  .lh-eyebrow::before {
+    content: "";
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--lh-orange);
+  }
+
+  .lh-title {
+    margin: 0 0 12px;
+    font-size: clamp(30px, 5vw, 46px);
+    font-weight: 800;
+    line-height: 1.12;
+    letter-spacing: -0.02em;
+    color: var(--lh-ink);
+  }
+
+  .lh-title span {
+    color: var(--lh-orange);
+  }
+
+  .lh-lead {
+    margin: 0;
+    max-width: 520px;
+    font-size: clamp(15px, 1.6vw, 17px);
+    line-height: 1.7;
+    color: var(--lh-text);
+  }
+
+  /* ---------- Grid ---------- */
+  .lh-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: clamp(14px, 2vw, 24px);
+  }
+
+  /* ---------- Card ---------- */
+  .lh-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-height: 250px;
+    padding: clamp(18px, 2vw, 26px);
+    border-radius: 22px;
+    border: 1.5px solid var(--lh-purple-line);
+    background: var(--lh-white);
+    box-shadow: var(--lh-shadow);
+    color: inherit;
+    text-decoration: none;
+    -webkit-tap-highlight-color: transparent;
+    transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+    animation: lh-rise 0.6s cubic-bezier(0.25, 0.1, 0.25, 1) both;
+    animation-delay: calc(var(--i, 0) * 90ms);
+  }
+
+  .lh-card:active {
+    transform: scale(0.98);
+  }
+
+  .lh-card-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .lh-icon {
+    display: grid;
+    place-items: center;
+    width: 54px;
+    height: 54px;
+    flex-shrink: 0;
+    border-radius: 16px;
+    background: var(--lh-orange);
+    color: var(--lh-white);
+    box-shadow: 0 8px 18px rgba(242, 106, 27, 0.28);
+    transition: transform 0.25s ease, background 0.25s ease;
+  }
+
+  .lh-number {
+    display: grid;
+    place-items: center;
+    min-width: 36px;
+    height: 28px;
+    padding: 0 10px;
+    border-radius: 999px;
+    background: var(--lh-purple);
+    color: var(--lh-purple-deep);
+    font-size: 12px;
+    font-weight: 800;
+  }
+
+  .lh-card-body {
+    flex: 1;
+    padding-top: 22px;
+  }
+
+  .lh-card-title {
+    margin: 0 0 8px;
+    font-size: clamp(18px, 1.6vw, 21px);
+    font-weight: 800;
+    line-height: 1.25;
+    color: var(--lh-ink);
+  }
+
+  .lh-card-desc {
+    margin: 0;
+    font-size: 14.5px;
+    line-height: 1.6;
+    color: var(--lh-text);
+  }
+
+  .lh-card-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 20px;
+    padding-top: 16px;
+    border-top: 1.5px dashed var(--lh-purple-line);
+    font-size: 14px;
+    font-weight: 800;
+    color: var(--lh-orange-text);
+  }
+
+  .lh-arrow {
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: var(--lh-orange-soft);
+    color: var(--lh-orange-text);
+    transition: background 0.25s ease, color 0.25s ease, transform 0.25s ease;
+  }
+
+  /* ---------- Keyboard focus ---------- */
+  .lh-card:focus-visible,
+  .lh-back:focus-visible {
+    outline: 3px solid var(--lh-orange);
+    outline-offset: 3px;
+  }
+
+  /* ---------- Hover (only devices that support hover) ---------- */
+  @media (hover: hover) {
+    .lh-back:hover {
+      border-color: var(--lh-orange);
+      color: var(--lh-orange-text);
+    }
+
+    .lh-card:hover {
+      transform: translateY(-6px);
+      border-color: var(--lh-orange);
+      box-shadow: var(--lh-shadow-hover);
+    }
+
+    .lh-card:hover .lh-icon {
+      transform: rotate(-6deg) scale(1.06);
+      background: var(--lh-orange-dark);
+    }
+
+    .lh-card:hover .lh-arrow {
+      background: var(--lh-orange);
+      color: var(--lh-white);
+      transform: translate(3px, -3px);
+    }
+  }
+
+  /* ---------- Footer ---------- */
+  .lh-footer {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: clamp(28px, 4vw, 44px);
+    padding-top: 18px;
+    border-top: 1.5px solid var(--lh-purple-line);
+    font-size: 13px;
+    color: var(--lh-text);
+  }
+
+  .lh-footer strong {
+    color: var(--lh-orange-text);
+    font-weight: 800;
+  }
+
+  @keyframes lh-rise {
+    from { opacity: 0; transform: translateY(18px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  /* ================= LAPTOP SMALL (1024 - 1199) ================= */
+  @media (max-width: 1199px) {
+    .lh-card {
+      min-height: 235px;
+    }
+    .lh-icon {
+      width: 50px;
+      height: 50px;
+    }
+  }
+
+  /* ================= TABLET (560 - 1023): 2 columns ================= */
+  @media (max-width: 1023px) {
+    .lh-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .lh-card {
+      min-height: 230px;
+    }
+  }
+
+  /* ================= PHONE (< 560): 1 column ================= */
+  @media (max-width: 559px) {
+    .lh-grid {
+      grid-template-columns: 1fr;
+    }
+
+    .lh-card {
+      min-height: 0;
+      border-radius: 20px;
+    }
+
+    .lh-card-body {
+      padding-top: 16px;
+    }
+
+    .lh-card-desc {
+      font-size: 14px;
+    }
+
+    .lh-icon {
+      width: 48px;
+      height: 48px;
+      border-radius: 14px;
+    }
+
+    .lh-footer {
+      flex-direction: column;
+      align-items: flex-start;
+    }
+  }
+
+  /* ================= SMALL PHONES (<= 360) ================= */
+  @media (max-width: 360px) {
+    .lh-title {
+      font-size: 27px;
+    }
+    .lh-eyebrow {
+      font-size: 11px;
+      letter-spacing: 1.1px;
+    }
+  }
+
+  /* ================= LANDSCAPE PHONES ================= */
+  @media (max-height: 520px) and (orientation: landscape) {
+    .lh-page {
+      min-height: 0;
+    }
+    .lh-header {
+      margin-top: 16px;
+      margin-bottom: 20px;
+    }
+  }
+
+  /* ================= LARGE SCREENS (>= 1600) ================= */
+  @media (min-width: 1600px) {
+    .lh-wrap {
+      max-width: 1320px;
+    }
+  }
+
+  /* ================= REDUCED MOTION ================= */
+  @media (prefers-reduced-motion: reduce) {
+    .lh-card,
+    .lh-card *,
+    .lh-back {
+      animation: none !important;
+      transition: none !important;
+    }
+  }
+`;
+
 export default function LearningHub() {
   return (
-    <main className="learning-hub relative min-h-screen min-h-[100dvh] overflow-hidden bg-white px-4 pb-10 pt-6 text-[var(--lh-ink)] sm:px-7 sm:pb-12 sm:pt-8 lg:px-10 lg:pb-16 lg:pt-12">
-      {/* Theme: ~70% white, ~20% orange, ~10% light purple */}
-      <style>{`
-        .learning-hub {
-          --lh-orange: #F25C1F;
-          --lh-orange-dark: #D94A10;
-          --lh-orange-soft: #FFF1E8;
-          --lh-purple: #7C5CE0;
-          --lh-purple-soft: #F3EEFF;
-          --lh-purple-mid: #E4DAFF;
-          --lh-ink: #1F1A33;
-          --lh-text: #5B5670;
-          --lh-border: #EEEAF6;
-          padding-left: max(1rem, env(safe-area-inset-left));
-          padding-right: max(1rem, env(safe-area-inset-right));
-        }
-        @media (min-width: 640px) {
-          .learning-hub { padding-left: 1.75rem; padding-right: 1.75rem; }
-        }
-        @media (min-width: 1024px) {
-          .learning-hub { padding-left: 2.5rem; padding-right: 2.5rem; }
-        }
-      `}</style>
+    <main className="lh-page">
+      <style>{styles}</style>
 
-      {/* Soft light-purple background shapes */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -right-24 -top-24 size-72 rounded-full bg-[var(--lh-purple-soft)] sm:size-96 lg:-right-32 lg:-top-32 lg:size-[520px]"
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -left-20 top-1/2 hidden size-64 rounded-full bg-[var(--lh-purple-soft)] opacity-70 md:block"
-      />
+      <div className="lh-glow lh-glow-top" aria-hidden="true" />
+      <div className="lh-glow lh-glow-bottom" aria-hidden="true" />
 
-      <div className="relative mx-auto w-full max-w-[1180px]">
-        {/* Back link */}
-        <Link
-          to="/"
-          className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[var(--lh-border)] bg-white px-4 text-sm font-bold text-[var(--lh-ink)] shadow-sm transition-all hover:border-[var(--lh-orange)] hover:text-[var(--lh-orange)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[var(--lh-purple-mid)] motion-reduce:transition-none"
-        >
-          <ArrowLeft size={16} strokeWidth={2.4} />
+      <div className="lh-wrap">
+        <Link to="/" className="lh-back">
+          <ArrowLeft size={18} aria-hidden="true" />
           Home
         </Link>
 
-        {/* Header */}
-        <header className="mb-8 mt-6 max-w-2xl sm:mb-10 sm:mt-8 lg:mb-12">
-          <span className="mb-4 inline-flex items-center gap-2 rounded-full bg-[var(--lh-purple-soft)] px-3.5 py-1.5 text-[11px] font-extrabold uppercase tracking-[1.5px] text-[var(--lh-purple)] sm:text-xs">
-            <Sparkles size={14} strokeWidth={2.4} />
-            Your learning space
-          </span>
+        <header className="lh-header">
+          <span className="lh-eyebrow">YOUR LEARNING SPACE</span>
 
-          <h1 className="mb-3 text-[2rem] font-extrabold leading-[1.1] tracking-tight sm:text-4xl lg:text-5xl">
-            Choose a{" "}
-            <span className="relative inline-block text-[var(--lh-orange)]">
-              subject
-              <span
-                aria-hidden="true"
-                className="absolute -bottom-1 left-0 h-[5px] w-full rounded-full bg-[var(--lh-purple-mid)] sm:h-[6px]"
-              />
-            </span>
+          <h1 className="lh-title">
+            Choose a <span>subject</span>
           </h1>
 
-          <p className="max-w-xl text-[15px] leading-7 text-[var(--lh-text)] sm:text-base sm:leading-8">
+          <p className="lh-lead">
             Explore your lessons, practise new skills, and learn mathematics
             with your AI tutor.
           </p>
         </header>
 
-        {/* Subject cards */}
-        <section
-          aria-label="Subjects"
-          className="grid grid-cols-1 gap-4 min-[560px]:grid-cols-2 sm:gap-5 xl:grid-cols-4 xl:gap-6"
-        >
-          {subjects.map((subject) => {
+        <section className="lh-grid" aria-label="Subjects">
+          {subjects.map((subject, index) => {
             const Icon = subject.icon;
 
             return (
               <Link
                 key={subject.path}
                 to={subject.path}
-                className="group relative flex flex-col overflow-hidden rounded-3xl border border-[var(--lh-border)] bg-white p-5 shadow-[0_6px_24px_rgba(124,92,224,0.07)] transition-all duration-200 hover:-translate-y-1 hover:border-[var(--lh-orange)] hover:shadow-[0_14px_34px_rgba(242,92,31,0.16)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[var(--lh-purple-mid)] active:scale-[0.98] motion-reduce:transform-none motion-reduce:transition-none sm:min-h-[245px] sm:p-6 lg:p-7"
+                className="lh-card"
+                style={{ "--i": index }}
+                aria-label={`${subject.name} – explore lessons`}
               >
-                {/* Light purple corner decoration */}
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute -right-8 -top-8 size-28 rounded-full bg-[var(--lh-purple-soft)] transition-transform duration-300 group-hover:scale-125 motion-reduce:transform-none"
-                />
-
-                <div className="relative flex items-center justify-between">
-                  <div className="grid size-12 shrink-0 place-items-center rounded-2xl bg-[var(--lh-orange)] text-white shadow-[0_8px_18px_rgba(242,92,31,0.28)] sm:size-[54px]">
-                    <Icon size={25} strokeWidth={1.9} />
+                <div className="lh-card-top">
+                  <div className="lh-icon">
+                    <Icon size={25} strokeWidth={1.9} aria-hidden="true" />
                   </div>
-
-                  <span className="text-xs font-extrabold tracking-wider text-[var(--lh-purple)]">
-                    {subject.number}
-                  </span>
+                  <span className="lh-number">{subject.number}</span>
                 </div>
 
-                <div className="relative flex-1 pt-5 sm:pt-6">
-                  <h2 className="mb-2 text-lg font-extrabold leading-snug sm:text-xl">
-                    {subject.name}
-                  </h2>
-
-                  <p className="text-sm leading-relaxed text-[var(--lh-text)]">
-                    {subject.description}
-                  </p>
+                <div className="lh-card-body">
+                  <h2 className="lh-card-title">{subject.name}</h2>
+                  <p className="lh-card-desc">{subject.description}</p>
                 </div>
 
-                <div className="relative mt-5 flex min-h-11 items-center justify-between border-t border-[var(--lh-border)] pt-4 text-sm font-bold text-[var(--lh-orange)] group-hover:text-[var(--lh-orange-dark)]">
+                <div className="lh-card-foot">
                   <span>Explore lessons</span>
-
-                  <span className="grid size-8 place-items-center rounded-full bg-[var(--lh-orange-soft)] transition-colors group-hover:bg-[var(--lh-orange)] group-hover:text-white">
-                    <ArrowUpRight
-                      size={17}
-                      strokeWidth={2.4}
-                      className="transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 motion-reduce:transform-none"
-                    />
+                  <span className="lh-arrow">
+                    <ArrowUpRight size={18} aria-hidden="true" />
                   </span>
                 </div>
               </Link>
@@ -166,10 +500,9 @@ export default function LearningHub() {
           })}
         </section>
 
-        {/* Footer */}
-        <footer className="mt-8 flex flex-col gap-1.5 rounded-2xl bg-[var(--lh-purple-soft)] px-5 py-4 text-xs font-semibold text-[var(--lh-purple)] sm:mt-10 sm:flex-row sm:items-center sm:justify-between sm:text-sm">
+        <footer className="lh-footer">
           <span>Learn at your own pace.</span>
-          <span>Keep practising, keep growing.</span>
+          <strong>Keep practising, keep growing.</strong>
         </footer>
       </div>
     </main>
