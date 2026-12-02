@@ -1,5 +1,4 @@
-
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useCallback } from 'react';
 import { motion } from 'framer-motion';
 import { Check, Volume2, VolumeX, ArrowLeft } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
@@ -16,91 +15,64 @@ import bgMusic from '../assets/auido/ChooseFriend.mp3';
 import clickingSound from '../assets/auido/clickingsound.mp3';
 
 const easeOut = [0.25, 0.1, 0.25, 1];
+const MOBILE_QUERY = '(max-width: 575px)';
 
 const floatY = {
   animate: {
     y: [0, -16, 0],
-    transition: {
-      duration: 4,
-      repeat: Infinity,
-      ease: 'easeInOut',
-    },
+    transition: { duration: 4, repeat: Infinity, ease: 'easeInOut' },
   },
 };
 
 const directionVariants = {
   fadeInRight: {
-    hidden: {
-      opacity: 0,
-      x: 70,
-    },
-    visible: {
-      opacity: 1,
-      x: 0,
-    },
+    hidden: { opacity: 0, x: 70 },
+    visible: { opacity: 1, x: 0 },
   },
-
   fadeInLeft: {
-    hidden: {
-      opacity: 0,
-      x: -70,
-    },
-    visible: {
-      opacity: 1,
-      x: 0,
-    },
+    hidden: { opacity: 0, x: -70 },
+    visible: { opacity: 1, x: 0 },
   },
 };
 
 const teachers = [
-  {
-    id: 'kanga',
-    name: 'Kanga',
-    role: 'AI Math Tutor',
-    image: team1,
-    animation: 'fadeInRight',
-    delay: 0.2,
-  },
-
-  {
-    id: 'pandy',
-    name: 'Pandy',
-    role: 'AI Math Tutor',
-    image: team2,
-    animation: 'fadeInLeft',
-    delay: 0.35,
-  },
-
-  {
-    id: 'koala',
-    name: 'Koala',
-    role: 'AI Math Tutor',
-    image: team3,
-    animation: 'fadeInLeft',
-    delay: 0.35,
-  },
+  { id: 'kanga', name: 'Kanga', role: 'AI Math Tutor', image: team1, animation: 'fadeInRight', delay: 0.2 },
+  { id: 'pandy', name: 'Pandy', role: 'AI Math Tutor', image: team2, animation: 'fadeInLeft', delay: 0.35 },
+  { id: 'koala', name: 'Koala', role: 'AI Math Tutor', image: team3, animation: 'fadeInLeft', delay: 0.35 },
 ];
 
 const STORAGE_KEY = 'selectedTutorId';
 
-const SelectFriend = ({
-  onSelect = () => {},
-  onContinue = () => {},
-}) => {
+const getSavedId = () => {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    return teachers.some((t) => t.id === saved) ? saved : null;
+  } catch {
+    return null;
+  }
+};
+
+const SelectFriend = ({ onSelect = () => {}, onContinue = () => {} }) => {
   const navigate = useNavigate();
   const [authStatus, setAuthStatus] = useState('checking');
   const [authError, setAuthError] = useState('');
   const [authRetry, setAuthRetry] = useState(0);
 
-  const [selectedId, setSelectedId] = useState(() => {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    return teachers.some((teacher) => teacher.id === saved) ? saved : null;
-  });
+  const [selectedId, setSelectedId] = useState(getSavedId);
   const [isMuted, setIsMuted] = useState(false);
 
   const audioRef = useRef(null);
   const clickAudioRef = useRef(null);
+  const trackRef = useRef(null);
 
+  const [activeIndex, setActiveIndex] = useState(() => {
+    const index = teachers.findIndex((t) => t.id === getSavedId());
+    return index >= 0 ? index : 0;
+  });
+
+  /* ------------------------------------------------------------------ */
+  /* Auth check                                                          */
+  /* ------------------------------------------------------------------ */
   useEffect(() => {
     const controller = new AbortController();
     let active = true;
@@ -146,15 +118,14 @@ const SelectFriend = ({
     };
   }, [authRetry, navigate]);
 
-  /*
-   * Background music
-   */
+  /* ------------------------------------------------------------------ */
+  /* Background music                                                    */
+  /* ------------------------------------------------------------------ */
   useEffect(() => {
     if (authStatus !== 'authenticated') return undefined;
 
     const audio = audioRef.current;
-
-    if (!audio) return;
+    if (!audio) return undefined;
 
     audio.volume = 0.35;
     audio.loop = true;
@@ -164,43 +135,27 @@ const SelectFriend = ({
         await audio.play();
         setIsMuted(false);
       } catch {
-        // Browser blocked autoplay
-        setIsMuted(true);
+        setIsMuted(true); // autoplay blocked
       }
     };
 
     tryPlay();
 
-    /*
-     * Stop music when leaving page
-     */
     return () => {
       audio.pause();
       audio.currentTime = 0;
     };
   }, [authStatus]);
 
-  /*
-   * Play click sound
-   */
   const playClickSound = () => {
     const click = clickAudioRef.current;
-
     if (!click) return;
-
     click.currentTime = 0;
-
-    click.play().catch(() => {
-      // Ignore autoplay/audio errors
-    });
+    click.play().catch(() => {});
   };
 
-  /*
-   * Toggle background music
-   */
   const toggleSound = () => {
     const audio = audioRef.current;
-
     if (!audio) return;
 
     if (audio.paused) {
@@ -211,106 +166,128 @@ const SelectFriend = ({
     }
   };
 
+  /* ------------------------------------------------------------------ */
+  /* Mobile carousel helpers                                             */
+  /* NOTE: uses offsetLeft (not getBoundingClientRect) so framer-motion  */
+  /* transforms don't affect the maths. The track is position: relative. */
+  /* ------------------------------------------------------------------ */
+  const isMobileViewport = () =>
+    typeof window !== 'undefined' && window.matchMedia(MOBILE_QUERY).matches;
+
+  const scrollToIndex = useCallback((index, behavior = 'smooth') => {
+    const track = trackRef.current;
+    if (!track || !track.children[index]) return;
+
+    const item = track.children[index];
+    track.scrollTo({
+      left: item.offsetLeft - (track.clientWidth - item.offsetWidth) / 2,
+      behavior,
+    });
+  }, []);
+
+  const handleTrackScroll = () => {
+    if (!isMobileViewport()) return;
+    const track = trackRef.current;
+    if (!track) return;
+
+    const center = track.scrollLeft + track.clientWidth / 2;
+    let nearest = 0;
+    let nearestDistance = Infinity;
+
+    Array.from(track.children).forEach((child, i) => {
+      const childCenter = child.offsetLeft + child.offsetWidth / 2;
+      const distance = Math.abs(childCenter - center);
+      if (distance < nearestDistance) {
+        nearestDistance = distance;
+        nearest = i;
+      }
+    });
+
+    setActiveIndex(nearest);
+  };
+
   /*
-   * Select tutor
-   *
-   * IMPORTANT:
-   * This does NOT navigate.
-   * Navigation happens only when Continue is clicked.
+   * Once the carousel actually exists (after auth), jump to the
+   * previously selected tutor. Also re-center when the screen resizes
+   * or the device rotates.
    */
+  useLayoutEffect(() => {
+    if (authStatus !== 'authenticated') return undefined;
+
+    const index = Math.max(
+      teachers.findIndex((t) => t.id === selectedId),
+      0
+    );
+
+    if (isMobileViewport()) {
+      scrollToIndex(index, 'auto');
+      setActiveIndex(index);
+    }
+
+    const onResize = () => {
+      const track = trackRef.current;
+      if (!track) return;
+      if (isMobileViewport()) {
+        scrollToIndex(activeIndexRef.current, 'auto');
+      } else {
+        track.scrollLeft = 0;
+      }
+    };
+
+    window.addEventListener('resize', onResize);
+    window.addEventListener('orientationchange', onResize);
+    return () => {
+      window.removeEventListener('resize', onResize);
+      window.removeEventListener('orientationchange', onResize);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authStatus]);
+
+  // Keep latest activeIndex available to the resize handler
+  const activeIndexRef = useRef(activeIndex);
+  useEffect(() => {
+    activeIndexRef.current = activeIndex;
+  }, [activeIndex]);
+
+  /* ------------------------------------------------------------------ */
+  /* Selection                                                           */
+  /* ------------------------------------------------------------------ */
   const handleSelect = (id) => {
     playClickSound();
-
     setSelectedId(id);
 
-    localStorage.setItem(STORAGE_KEY, id);
+    try {
+      localStorage.setItem(STORAGE_KEY, id);
+    } catch {
+      /* storage unavailable */
+    }
+
+    if (isMobileViewport()) {
+      scrollToIndex(teachers.findIndex((t) => t.id === id));
+    }
 
     onSelect(id);
   };
 
-  /*
-   * Keyboard selection
-   */
   const handleKeyDown = (e, id) => {
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
-
       handleSelect(id);
     }
   };
 
-  /*
-   * Continue button
-   */
   const handleContinue = () => {
     if (!selectedId) return;
-
     playClickSound();
-
-    /*
-     * Pass selected tutor to parent
-     */
     onContinue(selectedId);
-
-    /*
-     * Navigate to Tutor Session
-     */
     navigate('/tutor-session');
   };
 
-  /*
-   * Find selected tutor
-   */
-  const selectedTeacher = teachers.find(
-    (teacher) => teacher.id === selectedId
-  );
+  const selectedTeacher = teachers.find((t) => t.id === selectedId);
 
-  const trackRef = useRef(null);
-const [activeIndex, setActiveIndex] = useState(() => {
-  const savedId = localStorage.getItem(STORAGE_KEY);
-  const savedIndex = teachers.findIndex((teacher) => teacher.id === savedId);
-  return savedIndex >= 0 ? savedIndex : 0;
-});
-
-const handleTrackScroll = () => {
-  if (window.innerWidth > 575) return;
-  const track = trackRef.current;
-  if (!track || !track.firstElementChild) return;
-
-  const item = track.firstElementChild;
-  const gap = parseFloat(getComputedStyle(track).columnGap) || 0;
-  const index = Math.round(track.scrollLeft / (item.offsetWidth + gap));
-
-  setActiveIndex(Math.min(Math.max(index, 0), teachers.length - 1));
-};
-
-const scrollToIndex = (index) => {
-  const track = trackRef.current;
-  if (!track || !track.children[index]) return;
-
-  const item = track.children[index];
-  track.scrollTo({
-    left: item.offsetLeft - (track.clientWidth - item.offsetWidth) / 2,
-    behavior: 'smooth',
-  });
-};
-
-/*
- * On mobile, start on the previously selected tutor
- */
-useEffect(() => {
-  const track = trackRef.current;
-  if (!track || window.innerWidth > 575) return;
-
-  const index = teachers.findIndex((t) => t.id === selectedId);
-  if (index > 0) {
-    const item = track.children[index];
-    track.scrollLeft =
-      item.offsetLeft - (track.clientWidth - item.offsetWidth) / 2;
-  }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-}, []);
-
+  /* ------------------------------------------------------------------ */
+  /* Auth states                                                         */
+  /* ------------------------------------------------------------------ */
   if (authStatus === 'checking') {
     return (
       <main className="select-friend-auth-state" role="status">
@@ -330,18 +307,30 @@ useEffect(() => {
     );
   }
 
+  /* ------------------------------------------------------------------ */
+  /* Render                                                              */
+  /* ------------------------------------------------------------------ */
   return (
     <section
       className="team-section section-padding pt-0 fix select-friend-section"
-      style={{
-        position: 'relative',
-      }}
+      style={{ position: 'relative' }}
     >
-      {/* Responsive avatar selection styles */}
       <style>{`
+        /* ============ BASE (laptop / desktop) ============ */
         .select-friend-section {
+          box-sizing: border-box;
+          display: flex;
+          flex-direction: column;
+          justify-content: center;
+          align-items: center;
+          min-height: 100vh;
+          min-height: 100dvh;
           padding: 100px 0 50px;
           overflow: hidden;
+        }
+
+        .select-friend-section > audio {
+          display: none;
         }
 
         .select-friend-section .container {
@@ -355,79 +344,63 @@ useEffect(() => {
         .select-friend-heading {
           width: 100%;
           max-width: 600px;
-          margin: 0 auto 40px;
+          margin: 0 auto 24px;
           padding: 0 12px;
           text-align: center;
-        }
-
-        .select-friend-heading h2 {
           font-size: clamp(24px, 4vw, 38px);
           line-height: 1.3;
-          margin-bottom: 0;
         }
 
-       .avatar-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 24px;
-  max-width: 100%;
-  overflow: visible;
-  padding: 20px 0 24px;
-}
+        .avatar-grid {
+          position: relative; /* required: offsetLeft is measured from the track */
+          display: grid;
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+          gap: 24px;
+          width: 100%;
+          max-width: 1000px;
+          margin: 0 auto;
+          padding: 20px 0 24px;
+          overflow: visible;
+        }
 
-.avatar-grid-item {
-  width: 100%;
-}
+        .avatar-grid-item {
+          width: 100%;
+          min-width: 0;
+        }
 
-.avatar-grid-item:last-child:nth-child(odd) {
-  grid-column: auto;
-  width: 100%;
-  justify-self: stretch;
-}
+        .avatar-select-card {
+          min-height: 280px;
+          padding: 14px;
+        }
 
-.avatar-select-card {
-  min-height: 280px;
-  padding: 14px;
-}
+        .avatar-select-image {
+          height: 200px;
+        }
 
-.avatar-select-image {
-  height: 200px;
-}
+        .avatar-dots {
+          display: none;
+        }
 
-.avatar-dots {
-  display: none;
-}
+        .avatar-dot {
+          width: 8px;
+          height: 8px;
+          padding: 0;
+          border: none;
+          border-radius: 50%;
+          background: var(--color-border);
+          transition: width 0.25s ease, background 0.25s ease;
+        }
 
-.avatar-dot {
-  width: 8px;
-  height: 8px;
-  padding: 0;
-  border: none;
-  border-radius: 50%;
-  background: var(--color-border);
-  transition: width 0.25s ease, background 0.25s ease;
-}
+        .avatar-dot.is-active {
+          width: 22px;
+          border-radius: 8px;
+          background: var(--color-accent);
+        }
 
-.avatar-dot.is-active {
-  width: 22px;
-  border-radius: 8px;
-  background: var(--color-accent);
-      }}
-
+        /* ============ TABLET + SMALL LAPTOP (576 - 1200) ============ */
         @media (min-width: 576px) and (max-width: 1200px) {
           .select-friend-section {
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-            align-items: center;
-            box-sizing: border-box;
-            min-height: 100vh;
-            min-height: 100svh;
             padding: 24px 0;
-          }
-
-          .select-friend-section > audio {
-            display: none;
           }
 
           .select-friend-section .container {
@@ -437,7 +410,7 @@ useEffect(() => {
 
           .select-friend-heading {
             margin-top: 28px !important;
-            margin-bottom: 20px !important;
+            margin-bottom: 12px !important;
           }
 
           .avatar-grid {
@@ -501,6 +474,7 @@ useEffect(() => {
           }
         }
 
+        /* ============ SMALL TABLET (576 - 850): 2 columns ============ */
         @media (min-width: 576px) and (max-width: 850px) {
           .avatar-grid {
             grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -513,35 +487,35 @@ useEffect(() => {
           }
         }
 
+        /* ============ MOBILE (<= 575): swipe carousel ============ */
         @media (max-width: 575px) {
           .select-friend-section {
-            padding-top: 78px;
-            padding-bottom: 35px;
+            --item-w: min(72%, 300px);
+            --track-gap: 14px;
+            padding: 84px 0 28px;
           }
 
           .select-friend-section .container {
-            padding-left: 12px;
-            padding-right: 12px;
+            padding-left: 0;
+            padding-right: 0;
           }
 
           .select-friend-heading {
-            margin-bottom: 24px;
-          }
-
-          .select-friend-heading h2 {
+            margin-bottom: 8px;
             font-size: 26px;
           }
 
           .avatar-grid {
             display: flex;
             grid-template-columns: none;
-            gap: 14px;
+            gap: var(--track-gap);
+            max-width: none;
+            padding: 20px 0 24px;
             overflow-x: auto;
             overflow-y: hidden;
             scroll-snap-type: x mandatory;
             -webkit-overflow-scrolling: touch;
             overscroll-behavior-x: contain;
-            padding: 20px 12% 24px;
             scrollbar-width: none;
           }
 
@@ -549,9 +523,16 @@ useEffect(() => {
             display: none;
           }
 
+          /* spacers let the first / last card snap to the center */
+          .avatar-grid::before,
+          .avatar-grid::after {
+            content: '';
+            flex: 0 0 calc((100% - var(--item-w)) / 2 - var(--track-gap));
+          }
+
           .avatar-grid-item {
-            flex: 0 0 76%;
-            width: 76%;
+            flex: 0 0 var(--item-w);
+            width: var(--item-w);
             scroll-snap-align: center;
             scroll-snap-stop: always;
           }
@@ -565,12 +546,12 @@ useEffect(() => {
 
           .avatar-select-card {
             min-height: 230px;
-            padding: 10px;
+            padding: 12px;
             border-radius: 16px;
           }
 
           .avatar-select-image {
-            height: 160px;
+            height: 170px;
           }
 
           .avatar-select-content {
@@ -583,15 +564,15 @@ useEffect(() => {
           }
 
           .avatar-select-content p {
-            font-size: 12px;
+            font-size: 13px;
             line-height: 1.4;
           }
 
           .avatar-selected-badge {
-            width: 28px;
-            height: 28px;
-            top: 8px;
-            right: 8px;
+            width: 28px !important;
+            height: 28px !important;
+            top: 8px !important;
+            right: 8px !important;
           }
 
           .avatar-selected-badge svg {
@@ -599,37 +580,34 @@ useEffect(() => {
             height: 14px;
           }
 
-          .avatar-grid-item:last-child:nth-child(odd) {
-            grid-column: auto;
-            width: 76%;
-            justify-self: auto;
-          }
-
           .avatar-continue-button {
-            width: 100%;
+            width: calc(100% - 32px);
+            max-width: 420px;
             min-height: 52px;
-            padding: 12px 16px;
-            font-size: 15px;
+            padding: 12px 16px !important;
+            font-size: 15px !important;
           }
 
           .avatar-back-button {
             left: 12px !important;
-            top: 40px !important;
-            padding: 20px 12px !important;
+            top: 24px !important;
+            padding: 8px 14px !important;
             font-size: 13px !important;
           }
 
           .avatar-sound-button {
             right: 12px !important;
-            top: 40px !important;
-            width: 38px !important;
-            height: 38px !important;
+            top: 24px !important;
+            width: 40px !important;
+            height: 40px !important;
           }
         }
 
+        /* ============ SMALL PHONES (<= 360) ============ */
         @media (max-width: 360px) {
-          .avatar-grid {
-            gap: 8px;
+          .select-friend-section {
+            --item-w: 78%;
+            --track-gap: 10px;
           }
 
           .avatar-select-card {
@@ -646,11 +624,39 @@ useEffect(() => {
           }
 
           .avatar-select-content p {
-            font-size: 11px;
+            font-size: 12px;
           }
 
-          .select-friend-heading h2 {
+          .select-friend-heading {
             font-size: 23px;
+          }
+        }
+
+        /* ============ SHORT LANDSCAPE PHONES ============ */
+        @media (max-height: 520px) and (orientation: landscape) {
+          .select-friend-section {
+            padding-top: 64px;
+            padding-bottom: 16px;
+          }
+
+          .select-friend-heading {
+            margin-top: 0 !important;
+            font-size: 22px;
+          }
+
+          .avatar-select-card {
+            min-height: 180px;
+          }
+
+          .avatar-select-image {
+            height: 110px;
+          }
+        }
+
+        /* ============ LARGE SCREENS ============ */
+        @media (min-width: 1201px) {
+          .avatar-grid {
+            gap: 32px;
           }
         }
 
@@ -661,70 +667,52 @@ useEffect(() => {
         }
       `}</style>
 
-    {/* Back Button */}
-<motion.button
-  type="button"
-  className="avatar-back-button"
-  onClick={() => navigate(-1)}
-  whileHover={{ scale: 1.06, x: -3 }}
-  whileTap={{ scale: 0.94 }}
-  transition={{ duration: 0.2, ease: easeOut }}
-  style={{
-    position: 'absolute',
-    top: '40px',
-    left: '20px',
-    zIndex: 5,
-    display: 'flex',
-    alignItems: 'center',
-    gap: '8px',
-    padding: '10px 16px',
-    borderRadius: '24px',
-    border: '1.5px solid #E6E4DD',
-    background: '#fff',
-    color: '#14213D',
-    fontWeight: 600,
-    fontSize: '14px',
-    boxShadow: '0 4px 12px rgba(0,0,0,0.08)',
-    cursor: 'pointer',
-  }}
->
-  <ArrowLeft size={18} />
-  Back
-</motion.button>
+      {/* Back Button */}
+      <motion.button
+        type="button"
+        className="avatar-back-button"
+        onClick={() => navigate(-1)}
+        whileHover={{ scale: 1.06, x: -3 }}
+        whileTap={{ scale: 0.94 }}
+        transition={{ duration: 0.2, ease: easeOut }}
+        style={{
+          position: 'absolute',
+          top: '40px',
+          left: '20px',
+          zIndex: 5,
+          display: 'flex',
+          alignItems: 'center',
+          gap: '8px',
+          padding: '10px 16px',
+          borderRadius: '24px',
+          border: '1.5px solid #E6E4DD',
+          background: '#fff',
+          color: '#14213D',
+          fontWeight: 600,
+          fontSize: '14px',
+          boxShadow: '0 4px 12px rgba(0,0,0,0.08)',
+          cursor: 'pointer',
+        }}
+      >
+        <ArrowLeft size={18} />
+        Back
+      </motion.button>
+
       {/* Background sound */}
-      <audio
-        ref={audioRef}
-        src={bgMusic}
-        preload="auto"
-      />
+      <audio ref={audioRef} src={bgMusic} preload="auto" />
 
       {/* Click sound effect */}
-      <audio
-        ref={clickAudioRef}
-        src={clickingSound}
-        preload="auto"
-      />
+      <audio ref={clickAudioRef} src={clickingSound} preload="auto" />
 
       {/* Sound toggle button */}
       <motion.button
         type="button"
         className="avatar-sound-button"
         onClick={toggleSound}
-        aria-label={
-          isMuted
-            ? 'Turn sound on'
-            : 'Turn sound off'
-        }
-        whileHover={{
-          scale: 1.08,
-        }}
-        whileTap={{
-          scale: 0.92,
-        }}
-        transition={{
-          duration: 0.2,
-          ease: easeOut,
-        }}
+        aria-label={isMuted ? 'Turn sound on' : 'Turn sound off'}
+        whileHover={{ scale: 1.08 }}
+        whileTap={{ scale: 0.92 }}
+        transition={{ duration: 0.2, ease: easeOut }}
         style={{
           position: 'absolute',
           top: '40px',
@@ -738,142 +726,61 @@ useEffect(() => {
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          boxShadow:
-            '0 4px 12px var(--color-shadow)',
+          boxShadow: '0 4px 12px var(--color-shadow)',
           cursor: 'pointer',
         }}
       >
         {isMuted ? (
-          <VolumeX
-            size={18}
-            color="var(--color-primary)"
-          />
+          <VolumeX size={18} color="var(--color-primary)" />
         ) : (
-          <Volume2
-            size={18}
-            color="var(--color-accent)"
-          />
+          <Volume2 size={18} color="var(--color-accent)" />
         )}
       </motion.button>
 
       <div className="container">
-
         {/* Decorative Flower */}
         <motion.div
           className="flower-shape"
-          initial={{
-            opacity: 0,
-            scale: 0.6,
-            rotate: -20,
-          }}
-          whileInView={{
-            opacity: 1,
-            scale: 1,
-            rotate: 0,
-          }}
-          viewport={{
-            once: true,
-            amount: 0.3,
-          }}
-          transition={{
-            duration: 0.9,
-            ease: easeOut,
-          }}
+          initial={{ opacity: 0, scale: 0.6, rotate: -20 }}
+          animate={{ opacity: 1, scale: 1, rotate: 0 }}
+          transition={{ duration: 0.9, ease: easeOut }}
         >
-          <motion.img
-            src={flower}
-            alt="decorative-shape"
-            animate={floatY.animate}
-          />
+          <motion.img src={flower} alt="decorative-shape" animate={floatY.animate} />
         </motion.div>
 
         {/* Section Heading */}
         <motion.h2
           className="text-center select-friend-heading"
-          initial={{
-            opacity: 0,
-            y: 30,
-          }}
-          whileInView={{
-            opacity: 1,
-            y: 0,
-          }}
-          viewport={{
-            once: true,
-            amount: 0.3,
-          }}
-          transition={{
-            duration: 0.7,
-            ease: easeOut,
-          }}
-          style={{
-            maxWidth: '600px',
-            margin: '40px auto 8px auto',
-            textAlign: 'center',
-          }}
+          initial={{ opacity: 0, y: 30 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.7, ease: easeOut }}
         >
           Choose Your AI Friend
         </motion.h2>
 
         {/* AI Math Tutors */}
-        <div
-  className="avatar-grid"
-  ref={trackRef}
-  onScroll={handleTrackScroll}
->
-
+        <div className="avatar-grid" ref={trackRef} onScroll={handleTrackScroll}>
           {teachers.map((teacher) => {
-            const isSelected =
-              selectedId === teacher.id;
+            const isSelected = selectedId === teacher.id;
 
             return (
-              <div
-                key={teacher.id}
-                className="avatar-grid-item"
-              >
+              <div key={teacher.id} className="avatar-grid-item">
                 <motion.div
-                  className={`team-card-item avatar-select-card${
-                    isSelected
-                      ? ' is-selected'
-                      : ''
-                  }`}
+                  className={`team-card-item avatar-select-card${isSelected ? ' is-selected' : ''}`}
                   role="button"
                   tabIndex={0}
                   aria-pressed={isSelected}
                   aria-label={`Select ${teacher.name} as your AI math tutor`}
-                  onClick={() =>
-                    handleSelect(teacher.id)
-                  }
-                  onKeyDown={(e) =>
-                    handleKeyDown(
-                      e,
-                      teacher.id
-                    )
-                  }
-                  variants={
-                    directionVariants[
-                      teacher.animation
-                    ]
-                  }
+                  onClick={() => handleSelect(teacher.id)}
+                  onKeyDown={(e) => handleKeyDown(e, teacher.id)}
+                  variants={directionVariants[teacher.animation]}
                   initial="hidden"
-                  whileInView="visible"
-                  viewport={{
-                    once: true,
-                    amount: 0.25,
-                  }}
-                  transition={{
-                    duration: 0.8,
-                    delay: teacher.delay,
-                    ease: easeOut,
-                  }}
+                  animate="visible"
+                  transition={{ duration: 0.8, delay: teacher.delay, ease: easeOut }}
                   whileHover={{
                     y: -12,
-                    boxShadow:
-                      '0 20px 40px var(--color-shadow)',
-                    transition: {
-                      duration: 0.35,
-                      ease: easeOut,
-                    },
+                    boxShadow: '0 20px 40px var(--color-shadow)',
+                    transition: { duration: 0.35, ease: easeOut },
                   }}
                   style={{
                     cursor: 'pointer',
@@ -883,27 +790,16 @@ useEffect(() => {
                       : '3px solid transparent',
                     outlineOffset: '4px',
                     borderRadius: '16px',
-                    transition:
-                      'outline-color 0.25s ease',
+                    transition: 'outline-color 0.25s ease',
                   }}
                 >
-
                   {/* Selected badge */}
                   {isSelected && (
                     <motion.div
                       className="avatar-selected-badge"
-                      initial={{
-                        opacity: 0,
-                        scale: 0.5,
-                      }}
-                      animate={{
-                        opacity: 1,
-                        scale: 1,
-                      }}
-                      transition={{
-                        duration: 0.25,
-                        ease: easeOut,
-                      }}
+                      initial={{ opacity: 0, scale: 0.5 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      transition={{ duration: 0.25, ease: easeOut }}
                       style={{
                         position: 'absolute',
                         top: '12px',
@@ -916,19 +812,14 @@ useEffect(() => {
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        boxShadow:
-                          '0 4px 10px var(--color-shadow)',
+                        boxShadow: '0 4px 10px var(--color-shadow)',
                       }}
                     >
-                      <Check
-                        size={16}
-                        color="var(--color-deep)"
-                        strokeWidth={3}
-                      />
+                      <Check size={16} color="var(--color-deep)" strokeWidth={3} />
                     </motion.div>
                   )}
 
-                  {/* AI Tutor Character Image */}
+                  {/* Character image */}
                   <div className="team-image avatar-select-image">
                     <motion.img
                       src={teacher.image}
@@ -940,95 +831,50 @@ useEffect(() => {
                         objectPosition: 'center',
                         pointerEvents: 'none',
                       }}
-                      whileHover={{
-                        scale: 1.1,
-                      }}
-                      transition={{
-                        duration: 0.5,
-                        ease: easeOut,
-                      }}
+                      whileHover={{ scale: 1.1 }}
+                      transition={{ duration: 0.5, ease: easeOut }}
                     />
                   </div>
 
-                  {/* AI Tutor Details */}
+                  {/* Details */}
                   <motion.div
                     className="team-content avatar-select-content"
-                    initial={{
-                      opacity: 0,
-                    }}
-                    whileInView={{
-                      opacity: 1,
-                    }}
-                    viewport={{
-                      once: true,
-                      amount: 0.5,
-                    }}
-                    transition={{
-                      duration: 0.5,
-                      delay:
-                        teacher.delay + 0.3,
-                    }}
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    transition={{ duration: 0.5, delay: teacher.delay + 0.3 }}
                   >
-                    <h3>
-                      {teacher.name}
-                    </h3>
-
-                    <p>
-                      {isSelected
-                        ? 'Selected as your tutor'
-                        : teacher.role}
-                    </p>
+                    <h3>{teacher.name}</h3>
+                    <p>{isSelected ? 'Selected as your tutor' : teacher.role}</p>
                   </motion.div>
-
                 </motion.div>
               </div>
             );
           })}
-
         </div>
+
+        {/* Dots (mobile only) */}
         <div className="avatar-dots" aria-hidden="true">
-  {teachers.map((teacher, i) => (
-    <button
-      key={teacher.id}
-      type="button"
-      tabIndex={-1}
-      className={`avatar-dot${i === activeIndex ? ' is-active' : ''}`}
-      onClick={() => scrollToIndex(i)}
-    />
-  ))}
-</div>
+          {teachers.map((teacher, i) => (
+            <button
+              key={teacher.id}
+              type="button"
+              tabIndex={-1}
+              className={`avatar-dot${i === activeIndex ? ' is-active' : ''}`}
+              onClick={() => scrollToIndex(i)}
+            />
+          ))}
+        </div>
 
         {/* Continue Button */}
-        <div
-          className="text-center"
-          style={{
-            marginTop: '32px',
-          }}
-        >
+        <div className="text-center" style={{ marginTop: '32px' }}>
           <motion.button
             type="button"
             className="avatar-continue-button"
             disabled={!selectedId}
             onClick={handleContinue}
-            whileHover={
-              selectedId
-                ? {
-                    scale: 1.04,
-                    y: -2,
-                  }
-                : {}
-            }
-            whileTap={
-              selectedId
-                ? {
-                    scale: 0.97,
-                  }
-                : {}
-            }
-            transition={{
-              duration: 0.25,
-              ease: easeOut,
-            }}
+            whileHover={selectedId ? { scale: 1.04, y: -2 } : {}}
+            whileTap={selectedId ? { scale: 0.97 } : {}}
+            transition={{ duration: 0.25, ease: easeOut }}
             style={{
               padding: '14px 36px',
               borderRadius: '12px',
@@ -1036,14 +882,9 @@ useEffect(() => {
               fontSize: '1rem',
               border: 'none',
               color: 'var(--color-ink)',
-              background: selectedId
-                ? 'var(--color-accent)'
-                : 'var(--color-surface-soft)',
-              cursor: selectedId
-                ? 'pointer'
-                : 'not-allowed',
-              transition:
-                'background 0.25s ease',
+              background: selectedId ? 'var(--color-accent)' : 'var(--color-surface-soft)',
+              cursor: selectedId ? 'pointer' : 'not-allowed',
+              transition: 'background 0.25s ease',
             }}
           >
             {selectedTeacher
@@ -1051,11 +892,9 @@ useEffect(() => {
               : 'Select a tutor to continue'}
           </motion.button>
         </div>
-
       </div>
     </section>
   );
 };
 
 export default SelectFriend;
-
