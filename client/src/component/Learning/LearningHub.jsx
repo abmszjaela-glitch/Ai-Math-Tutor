@@ -47,8 +47,8 @@ const styles = `
     --lh-text: #5B5670;           /* body text */
 
     --lh-orange: #F26A1B;         /* accent: icons, buttons */
-    --lh-orange-dark: #D9540A;    /* hover state */
-    --lh-orange-text: #C2410C;    /* orange text (readable on white) */
+    --lh-orange-dark: #eba47d;    /* hover state */
+    --lh-orange-text: #e15d2a;    /* orange text (readable on white) */
     --lh-orange-soft: #FFF3EA;    /* very light orange tint */
 
     --lh-purple: #EFE9FC;         /* light purple: glow, chips, badges */
