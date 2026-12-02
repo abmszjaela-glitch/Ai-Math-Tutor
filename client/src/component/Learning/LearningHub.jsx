@@ -47,13 +47,13 @@ const styles = `
     --lh-text: #5B5670;           /* body text */
 
     --lh-orange: #F26A1B;         /* accent: icons, buttons */
-    --lh-orange-dark: #eba47d;    /* hover state */
+    --lh-orange-dark: #6964ec;    /* hover state */
     --lh-orange-text: #e15d2a;    /* orange text (readable on white) */
     --lh-orange-soft: #FFF3EA;    /* very light orange tint */
 
     --lh-purple: #EFE9FC;         /* light purple: glow, chips, badges */
     --lh-purple-deep: #6B4FC8;    /* text on purple */
-    --lh-purple-line: #E6DEF8;    /* subtle purple borders */
+    --lh-purple-line: #f0a84f;    /* subtle purple borders */
 
     --lh-shadow: 0 1px 2px rgba(31, 27, 46, 0.04), 0 8px 24px rgba(107, 79, 200, 0.08);
     --lh-shadow-hover: 0 14px 34px rgba(242, 106, 27, 0.18);
