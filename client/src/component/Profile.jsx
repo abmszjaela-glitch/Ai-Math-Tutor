@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { motion, useReducedMotion } from "framer-motion";
 import {
   ArrowLeft,
+  Home,
   User,
   Mail,
   GraduationCap,
@@ -130,7 +131,8 @@ const styles = `
   }
 
   .pf-back,
-  .pf-history-shortcut {
+  .pf-history-shortcut,
+  .pf-home {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -148,6 +150,7 @@ const styles = `
   }
   .pf-back { color: var(--color-ink); }
   .pf-history-shortcut { color: var(--color-link); }
+  .pf-home { color: var(--color-link); }
 
   /* ---------- Heading ---------- */
   .pf-heading { margin: 26px 0 22px; }
@@ -789,6 +792,7 @@ const styles = `
   /* focus rings (keyboard only) */
   .pf-back:focus-visible,
   .pf-history-shortcut:focus-visible,
+  .pf-home:focus-visible,
   .pf-grade:focus-visible,
   .pf-tutor:focus-visible,
   .pf-btn:focus-visible,
@@ -802,6 +806,7 @@ const styles = `
   @media (hover: hover) {
     .pf-back:hover { transform: translateX(-3px); box-shadow: 0 8px 22px var(--color-shadow); }
     .pf-history-shortcut:hover { border-color: var(--color-primary); }
+    .pf-home:hover { border-color: var(--color-primary); }
     .pf-grade:hover { transform: translateY(-2px); }
     .pf-tutor:hover { transform: translateY(-3px); }
     .pf-btn:not(:disabled):hover { transform: translateY(-2px); }
@@ -1184,6 +1189,10 @@ export default function Profile() {
               <ArrowLeft size={18} />
               Back to learning
             </Link>
+            <Link to="/" className="pf-home">
+              <Home size={17} />
+              Home
+            </Link>
           </div>
           <div className="pf-heading">
             <span className="pf-eyebrow">
@@ -1345,6 +1354,10 @@ export default function Profile() {
             <History size={17} />
             Conversation history
           </a>
+          <Link to="/" className="pf-home">
+            <Home size={17} />
+            Home
+          </Link>
         </div>
 
         <header className="pf-heading">
