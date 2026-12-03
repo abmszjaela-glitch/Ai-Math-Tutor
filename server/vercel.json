@@ -1,15 +1,11 @@
 {
-  "version": 2,
-  "builds": [
-    {
-      "src": "src/server.js",
-      "use": "@vercel/node",
-      "config": {
-        "includeFiles": ["prisma/**", "prisma.config.ts"]
-      }
+  "buildCommand": "npm run db:migrate && npm run build",
+  "functions": {
+    "src/server.js": {
+      "includeFiles": ["prisma/**", "prisma.config.ts"]
     }
-  ],
-  "routes": [
-    { "src": "/(.*)", "dest": "src/server.js" }
+  },
+  "rewrites": [
+    { "source": "/(.*)", "destination": "/src/server.js" }
   ]
 }
