@@ -7,22 +7,33 @@ const jwt = require('jsonwebtoken');
 const bank = require('../src/data/practiceBank');
 const SECRET = 'practice-test-secret-at-least-32-characters';
 function fixture(grade = 4) {
-  const progress = new Map(); let transactions = 0; let failTransaction = false;
+  const progress = new Map(), mockResults = new Map(); let transactions = 0; let failTransaction = false;
   const student = { id: 'student-1', name: 'Test Learner', gradeId: `grade-${grade}`, grade: { number: grade } };
   const tx = { topic: { upsert: async (q) => q.create }, lesson: { upsert: async (q) => q.create }, studentProgress: {
     updateMany: async (q) => { const old = progress.get(q.where.lessonId); if (old && (q.where.OR ? old.score === null || old.score < q.data.score : old.completed === q.where.completed)) progress.set(q.where.lessonId, { ...old, ...q.data }); return { count: 1 }; },
     findMany: async () => [...progress.values()],
     findUnique: async (q) => progress.get(q.where.studentId_lessonId.lessonId) || null,
     upsert: async (q) => { const id = q.where.studentId_lessonId.lessonId, old = progress.get(id); const value = old ? { ...old, ...q.update, attempts: old.attempts + 1 } : q.create; progress.set(id, value); return value; },
+  }, mockTestResult: {
+    create: async (q) => {
+      if (mockResults.has(q.data.attemptId)) { const error = new Error('Unique constraint failed'); error.code = 'P2002'; throw error; }
+      const saved = { ...q.data, createdAt: new Date() };
+      mockResults.set(q.data.attemptId, saved);
+      return saved;
+    },
   } };
-  const prisma = { ...tx, student: { findUnique: async () => student }, $transaction: async (fn) => { transactions++; if (failTransaction) { failTransaction = false; throw new Error("Temporary database failure"); } return fn(tx); } };
+  const mockResultQuery = {
+    findUnique: async (q) => mockResults.get(q.where.attemptId) || null,
+    findFirst: async (q) => [...mockResults.values()].filter((item) => item.studentId === q.where.studentId).sort((a, b) => b.createdAt - a.createdAt)[0] || null,
+  };
+  const prisma = { ...tx, mockTestResult: { ...tx.mockTestResult, ...mockResultQuery }, student: { findUnique: async () => student }, $transaction: async (fn) => { transactions++; if (failTransaction) { failTransaction = false; throw new Error("Temporary database failure"); } return fn(tx); } };
   const module = { exports: {} };
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../src/controllers/practiceController.js'), 'utf8'), {
     require(name) { if (name === '../config/prisma') return prisma; if (name === '../data/practiceBank') return bank; return require(name); },
     process: { env: { JWT_SECRET: SECRET } }, module, Date, Map, Set, Math, Object, Array,
   });
   async function call(action, body, userId = 'user-1') { const res = { statusCode: 200, status(code) { this.statusCode = code; return this; }, json(body) { this.body = body; return this; } }; await module.exports[action]({ userId, body }, res); return res; }
-  return { call, progress, student, transactions: () => transactions, failNextSave: () => { failTransaction = true; } };
+  return { call, progress, mockResults, student, transactions: () => transactions, failNextSave: () => { failTransaction = true; } };
 }
 function correctAnswers(token) {
   const claims = jwt.decode(token); const questions = new Map(bank.getLessons(claims.grade).flatMap((l) => l.questions).map((q) => [q.id, q]));
@@ -83,6 +94,23 @@ test('lower retake preserves best score and mastery', async () => {
 test('mock subset scores do not master a full lesson', async () => {
   const f = fixture(), s = await f.call('start', { mode: 'mock', count: 20 }), token = s.body.attempt.token;
   assert.equal((await f.call('submit', { token, answers: correctAnswers(token) })).body.result.score, 100); assert.ok([...f.progress.values()].every((p) => p.completed === false));
+});
+test('mock test result is saved and can be retrieved after submission', async () => {
+  const f = fixture(), started = await f.call('start', { mode: 'mock', count: 12 }), token = started.body.attempt.token;
+  const submitted = await f.call('submit', { token, answers: correctAnswers(token) });
+  assert.equal(f.mockResults.size, 1);
+  assert.equal([...f.mockResults.values()][0].result.score, 100);
+  const latest = await f.call('latestMockResult');
+  assert.deepEqual(latest.body.result, submitted.body.result);
+});
+test('a failed mock-result transaction can be retried and saved once', async () => {
+  const f = fixture(), started = await f.call('start', { mode: 'mock', count: 12 }), token = started.body.attempt.token;
+  f.failNextSave();
+  await assert.rejects(f.call('submit', { token, answers: correctAnswers(token) }), /Temporary database failure/);
+  assert.equal(f.mockResults.size, 0);
+  const submitted = await f.call('submit', { token, answers: correctAnswers(token) });
+  assert.equal(f.mockResults.size, 1);
+  assert.equal(submitted.body.result.score, 100);
 });
 test('forged, cross-account, foreign-question and expired submissions are rejected', async () => {
   const f = fixture(), s = await f.call('start', { mode: 'mock', count: 12 }), token = s.body.attempt.token;

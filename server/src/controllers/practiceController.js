@@ -24,6 +24,16 @@ const catalog = async (req, res) => {
   const lessons = getLessons(student.grade.number).map(({ questions, ...lesson }) => ({ ...lesson, questionCount: questions.length, progress: progress.find((item) => item.lessonId === `${student.gradeId}-practice-${lesson.slug}`) || null }));
   return res.json({ success: true, student: { id: student.id, name: student.name, grade: student.grade.number }, lessons });
 };
+const latestMockResult = async (req, res) => {
+  const student = await studentFor(req.userId);
+  if (!student) return res.status(404).json({ success: false, message: 'Student not found' });
+  const saved = await prisma.mockTestResult.findFirst({
+    where: { studentId: student.id },
+    orderBy: { createdAt: 'desc' },
+    select: { result: true },
+  });
+  return res.json({ success: true, result: saved?.result || null });
+};
 const start = async (req, res) => {
   const input = startSchema.safeParse(req.body);
   if (!input.success) return res.status(400).json({ success: false, message: 'Choose a lesson or a valid mock test length' });
@@ -49,7 +59,6 @@ const start = async (req, res) => {
   return res.status(201).json({ success: true, attempt: { token, title, mode, startedAt, deadline, durationSeconds, serverNow: startedAt, expiresAt: startedAt + 7200000, questions: questions.map(publicQuestion) } });
 };
 async function saveResult(student, lessons, result) {
-  // Reuse the existing curriculum/progress tables. No destructive schema migration is needed.
   const grouped = new Map();
   for (const review of result.reviews) {
     if (!grouped.has(review.lessonId)) grouped.set(review.lessonId, []);
@@ -79,6 +88,11 @@ async function saveResult(student, lessons, result) {
       await tx.studentProgress.updateMany({ where: { ...where, OR: [{ score: null }, { score: { lt: score } }] }, data: { score } });
       if (mastered) await tx.studentProgress.updateMany({ where: { ...where, completed: false }, data: { completed: true } });
     }
+    if (result.mode === 'mock') {
+      await tx.mockTestResult.create({
+        data: { attemptId: result.attemptId, studentId: student.id, result },
+      });
+    }
   });
 }
 const submit = async (req, res) => {
@@ -93,6 +107,10 @@ const submit = async (req, res) => {
   for (const [key, entry] of submissions) if (entry.expiresAt < Date.now()) submissions.delete(key);
   const key = claims.attemptId;
   if (submissions.has(key)) return res.json({ success: true, result: await submissions.get(key).promise });
+  if (claims.mode === 'mock') {
+    const saved = await prisma.mockTestResult.findUnique({ where: { attemptId: key }, select: { result: true } });
+    if (saved) return res.json({ success: true, result: saved.result });
+  }
   if (claims.deadline && Date.now() > claims.deadline + 30000) return res.status(410).json({ success: false, message: 'The mock test deadline has passed. Start a new test to try again.' });
   if (submissions.size >= 2000) return res.status(503).json({ success: false, message: 'Please try submitting again shortly.' });
   const lessons = getLessons(claims.grade);
@@ -106,6 +124,13 @@ const submit = async (req, res) => {
   })();
   submissions.set(key, { expiresAt: claims.exp * 1000, promise });
   try { return res.json({ success: true, result: await promise }); }
-  catch (error) { submissions.delete(key); throw error; }
+  catch (error) {
+    submissions.delete(key);
+    if (error.code === 'P2002' && claims.mode === 'mock') {
+      const saved = await prisma.mockTestResult.findUnique({ where: { attemptId: key }, select: { result: true } });
+      if (saved) return res.json({ success: true, result: saved.result });
+    }
+    throw error;
+  }
 };
-module.exports = { catalog, start, submit };
+module.exports = { catalog, latestMockResult, start, submit };

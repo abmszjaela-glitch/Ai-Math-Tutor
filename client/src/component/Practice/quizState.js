@@ -22,6 +22,11 @@ export function validResult(result, attempt) {
   const ids = new Set(attempt.questions.map((q) => q.id));
   return result.reviews.every((q) => q && ids.delete(q.id) && typeof q.correct === 'boolean' && ['prompt', 'subject', 'answer', 'explanation', 'submitted'].every((key) => typeof q[key] === 'string')) && ids.size === 0;
 }
+export function validStoredMockResult(result) {
+  return Boolean(result && Array.isArray(result.reviews) && result.mode === 'mock' && typeof result.attemptId === 'string' && result.attemptId
+    && [12, 20].includes(result.total) && typeof result.timedOut === 'boolean'
+    && validResult(result, { questions: result.reviews.map((q) => ({ id: q?.id })) }));
+}
 export function readQuizSnapshot(key, mode, storage, now = Date.now()) {
   if (!key) return null;
   try {

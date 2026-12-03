@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { validAnswer, validAttempt, validResult, readQuizSnapshot, remainingSeconds } from '../src/component/Practice/quizState.js';
+import { validAnswer, validAttempt, validResult, validStoredMockResult, readQuizSnapshot, remainingSeconds } from '../src/component/Practice/quizState.js';
 const now = 1000000;
 const attempt = { token: 'signed-test', mode: 'practice', title: 'Patterns', startedAt: now, deadline: null, durationSeconds: null, questions: Array.from({ length: 6 }, (_, i) => ({ id: `q${i}`, prompt: 'What is 2 + 2?', subject: 'Algebra', difficulty: 'easy', options: i % 2 ? ['3', '4', '5'] : null })) };
 const storage = (value) => ({ getItem: () => typeof value === 'string' ? value : JSON.stringify(value) });
@@ -34,6 +34,11 @@ test('a completed result and a pending submission survive refresh', () => {
 });
 test('inconsistent and malformed results are rejected', () => {
   for(const value of [null,{}, {...result,score:100}, {...result,correct:9}, {...result,answered:-1}, {...result,reviews:[null,...result.reviews.slice(1)]}, {...result,reviews:[]}]) assert.equal(validResult(value,attempt),false);
+});
+test('stored mock results must have a valid result shape and attempt identity', () => {
+  const saved = { ...result, mode: 'mock', attemptId: 'attempt-1', timedOut: false, total: 12, reviews: Array.from({ length: 12 }, (_, i) => ({ ...result.reviews[0], id: `mock-${i}` })), correct: 12, answered: 12, score: 100 };
+  assert.ok(validStoredMockResult(saved));
+  for (const value of [null, { ...saved, reviews: {} }, { ...saved, mode: 'practice' }, { ...saved, attemptId: '' }, { ...saved, total: 6 }]) assert.equal(validStoredMockResult(value), false);
 });
 test('timer reaches zero, never goes negative, and respects server clock offset', () => {
   const timed = { ...attempt, mode:'mock', durationSeconds:60, deadline:now+60000, clockOffsetMs:5000 };

@@ -7,7 +7,7 @@ import PracticeDialog from './PracticeDialog';
 import '../../assets/css/QuizRunner.css';
 
 
-export default function QuizRunner({ mode, lesson, count, storageKey, resume, onExit }) {
+export default function QuizRunner({ mode, lesson, count, storageKey, resume, initialResult, onExit }) {
   const navigate = useNavigate();
   const [saved] = useState(() => resume ? readQuizSnapshot(storageKey, mode) : null);
   const [attempt, setAttempt] = useState(saved?.attempt || null);
@@ -18,7 +18,7 @@ export default function QuizRunner({ mode, lesson, count, storageKey, resume, on
   const [error, setError] = useState(saved?.submitted && !saved.result ? 'Your submission was not confirmed. Retry to recover your result.' : '');
   const [submitted, setSubmitted] = useState(saved?.submitted || false);
   const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState(saved?.result || null);
+  const [result, setResult] = useState(initialResult || saved?.result || null);
   const [confirm, setConfirm] = useState(null);
   const closeConfirm = useCallback(() => setConfirm(null), []);
   const [hint, setHint] = useState(false);
