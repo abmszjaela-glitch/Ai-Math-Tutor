@@ -9,20 +9,17 @@
   min-height: 100vh;
   padding: 18px clamp(16px, 4vw, 56px) 48px;
   color: var(--game-ink);
-  background:
-    radial-gradient(ellipse at 10% 12%, rgba(255, 224, 192, .45), transparent 30%),
-    radial-gradient(ellipse at 92% 20%, rgba(210, 242, 238, .6), transparent 28%),
-    #fffdf9;
+  background-color: #fffdf9;
+  background-position: center top;
+  background-repeat: no-repeat;
+  background-size: cover;
   font-family: var(--font-body, 'Nunito', sans-serif);
 }
 
 .lesson-game-page * { box-sizing: border-box; }
-.lesson-game-header, .lesson-game-header nav, .lesson-game-brand, .lesson-game-nav-button { display: flex; align-items: center; }
-.lesson-game-header { justify-content: space-between; max-width: 1240px; margin: 0 auto 34px; }
+.lesson-game-header, .lesson-game-header nav, .lesson-game-nav-button { display: flex; align-items: center; }
+.lesson-game-header { justify-content: flex-end; max-width: 1240px; margin: 0 auto 34px; }
 .lesson-game-header nav { gap: 10px; }
-.lesson-game-brand { gap: 8px; color: var(--game-ink); font-size: 1.25rem; font-weight: 900; text-decoration: none; }
-.lesson-game-brand > span { display: grid; width: 35px; height: 35px; place-items: center; border-radius: 12px; color: #fff; background: var(--game-teal); }
-.lesson-game-brand small { margin-left: 3px; color: var(--game-muted); font-size: .6rem; letter-spacing: .12em; }
 .lesson-game-nav-button { gap: 7px; padding: 9px 13px; border: 1px solid var(--game-line); border-radius: 12px; color: var(--game-ink); background: #fff; font: inherit; font-size: .9rem; font-weight: 800; text-decoration: none; cursor: pointer; }
 .lesson-game-nav-button:hover { border-color: #9bd4cd; color: var(--game-teal-dark); }
 .lesson-game-layout { max-width: 1120px; margin: auto; }
@@ -36,7 +33,7 @@
 .lesson-game-student-badge small { display: block; margin-top: 2px; color: var(--game-muted); font-size: .74rem; font-weight: 700; }
 .lesson-game-main { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 22px; align-items: stretch; }
 .lesson-game-board, .lesson-game-coach { border: 1px solid var(--game-line); border-radius: 24px; background-color: #fff; box-shadow: 0 12px 36px rgba(37, 61, 76, .07); }
-.lesson-game-board { min-height: 565px; padding: clamp(22px, 4vw, 42px); background-image: linear-gradient(rgba(255,255,255,.9), rgba(255,255,255,.94)), var(--lesson-game-board); background-position: center; background-size: cover; }
+.lesson-game-board { min-height: 565px; padding: clamp(22px, 4vw, 42px); background: rgba(255, 255, 255, .9); backdrop-filter: blur(2px); }
 .lesson-game-coach { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding: 24px 18px; text-align: center; }
 .lesson-game-coach-art { position: relative; display: grid; min-height: 172px; place-items: center; width: 100%; }
 .lesson-game-coach-sparkle { position: absolute; color: #f0ad3b; font-size: 1.6rem; }
@@ -119,7 +116,6 @@
   .lesson-game-header { margin-bottom: 23px; }
   .lesson-game-header nav { gap: 6px; }
   .lesson-game-nav-button { padding: 8px 10px; font-size: .82rem; }
-  .lesson-game-brand small { display: none; }
   .lesson-game-heading { align-items: flex-start; flex-direction: column; }
   .lesson-game-student-badge { align-self: flex-start; }
   .lesson-game-main { grid-template-columns: 1fr; }

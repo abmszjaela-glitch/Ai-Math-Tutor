@@ -3,7 +3,7 @@ import { ArrowLeft, ArrowRight, Check, CheckCircle2, Home, RotateCcw, Sparkles, 
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { practiceRequest } from './Practice/practiceApi';
 import TutorAvatar from './TutorAvatar';
-import practiceBackground from '../assets/img/tutor-session/Peach Practice Study Board.png';
+import practiceBackground from '../assets/img/tutor-session/Practice_ Learn and Explore.png';
 import './PracticeSessions.css';
 
 const TUTOR_IDS = ['kanga', 'koala', 'pandy'];
@@ -251,11 +251,17 @@ export default function PracticeSessions() {
   };
 
   return (
-    <main className="lesson-game-page" style={{ '--lesson-game-board': `url("${practiceBackground}")` }}>
+    <main
+      className="lesson-game-page"
+      style={{
+        background: '#fffdf9',
+        backgroundImage: `url("${practiceBackground}")`,
+        backgroundPosition: 'center top',
+        backgroundRepeat: 'no-repeat',
+        backgroundSize: 'cover',
+      }}
+    >
       <header className="lesson-game-header">
-        <Link to="/practice" className="lesson-game-brand" aria-label="Numora practice home">
-          <span aria-hidden="true">✦</span> Numora <small>PLAY & LEARN</small>
-        </Link>
         <nav aria-label="Practice navigation">
           <button type="button" className="lesson-game-nav-button" onClick={() => navigate(-1)}><ArrowLeft size={17} /> Back</button>
           <Link to="/" className="lesson-game-nav-button"><Home size={17} /> Home</Link>
