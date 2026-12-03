@@ -1,7 +1,7 @@
 import { API_URL } from '../config/api';
 import { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { AlertCircle, ArrowLeft, Home, Mic, MicOff, Rocket, Send, Sparkles, Volume2, VolumeX } from 'lucide-react';
+import { AlertCircle, ArrowLeft, Home, Mic, MicOff, Send, Sparkles } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import TutorAvatar from './TutorAvatar';
 import { colors } from '../theme/colors';
@@ -78,7 +78,7 @@ const logTutorEvent = (event, details = {}) => {
 };
 
 // ============================================================
-// STREAMING HELPERS
+// STREAMING / SPEECH HELPERS
 // ============================================================
 
 // Split text into sentences without breaking decimals like "3.5".
@@ -118,26 +118,6 @@ const tutorToParts = (tutor) => {
   return parts;
 };
 
-// Merge one streamed part into the tutor object shown in the bubble.
-const applyPartToTutor = (tutor, part) => {
-  switch (part.type) {
-    case 'message':
-      return { ...tutor, message: part.text };
-    case 'step': {
-      const { type, ...step } = part; // eslint-disable-line no-unused-vars
-      return { ...tutor, steps: [...(tutor.steps || []), step] };
-    }
-    case 'answer':
-      return { ...tutor, answer: part.text };
-    case 'hint':
-      return { ...tutor, hint: part.text };
-    case 'encouragement':
-      return { ...tutor, encouragement: part.text };
-    default:
-      return tutor;
-  }
-};
-
 // ============================================================
 // HOOKS
 // ============================================================
@@ -162,7 +142,7 @@ const usePrefersReducedMotion = () => {
   return reduced;
 };
 
-// Smaller avatar on short or narrow screens so the chat keeps its space.
+// Smaller avatar on short or narrow screens.
 const useAvatarSize = () => {
   const compute = () =>
     window.innerWidth < 576 || window.innerHeight < 700 ? 104 : 140;
@@ -272,7 +252,6 @@ const TutorSession = () => {
 
   const profile = tutorProfiles[tutorId] || tutorProfiles[DEFAULT_TUTOR_ID];
 
-  const [messages, setMessages] = useState([]);
   const [studentName, setStudentName] = useState('');
   const [isLoadingStudentName, setIsLoadingStudentName] = useState(true);
   const [isListening, setIsListening] = useState(false);
@@ -281,28 +260,19 @@ const TutorSession = () => {
   const [micSupported] = useState(() =>
     Boolean(window.SpeechRecognition || window.webkitSpeechRecognition)
   );
-  const [interimText, setInterimText] = useState('');
   const [notice, setNotice] = useState(null);
   const [conversationId, setConversationId] = useState(null);
   const [lessonId] = useState(() => new URLSearchParams(window.location.search).get('lesson'));
   const [isSessionReady, setIsSessionReady] = useState(false);
   const [textInput, setTextInput] = useState('');
-  const [replayingId, setReplayingId] = useState(null); // message whose speaker icon was tapped
 
   const recognitionRef = useRef(null);
-  const messagesEndRef = useRef(null);
   const hasGreetedRef = useRef(false);
   const noticeTimeoutRef = useRef(null);
   const handleStudentMessageRef = useRef(null);
   const speakTokenRef = useRef(0);
   const pendingSpeechRef = useRef(0); // utterances queued but not finished
   const abortRef = useRef(null); // AbortController for the active stream
-  const messageIdRef = useRef(0);
-
-  const nextMessageId = () => {
-    messageIdRef.current += 1;
-    return messageIdRef.current;
-  };
 
   const showNotice = (text) => {
     logTutorEvent('notice', { text });
@@ -368,18 +338,13 @@ const TutorSession = () => {
 
     recognition.onresult = (event) => {
       let finalTranscript = '';
-      let interim = '';
 
       for (let i = event.resultIndex; i < event.results.length; i++) {
-        const transcript = event.results[i][0].transcript;
-        if (event.results[i].isFinal) finalTranscript += transcript;
-        else interim += transcript;
+        if (event.results[i].isFinal) finalTranscript += event.results[i][0].transcript;
       }
 
-      setInterimText(interim);
       logTutorEvent('speech recognition result', {
         hasFinalTranscript: Boolean(finalTranscript.trim()),
-        interimLength: interim.length,
       });
 
       if (finalTranscript.trim()) {
@@ -390,13 +355,11 @@ const TutorSession = () => {
     recognition.onend = () => {
       logTutorEvent('speech recognition ended');
       setIsListening(false);
-      setInterimText('');
     };
 
     recognition.onerror = (event) => {
       console.warn(LOG_PREFIX, 'speech recognition error', { error: event.error });
       setIsListening(false);
-      setInterimText('');
     };
 
     logTutorEvent('speech recognition ready', { language: recognition.lang });
@@ -414,14 +377,6 @@ const TutorSession = () => {
       recognitionRef.current = null;
     };
   }, [tutorId]);
-
-  // ==========================================================
-  // CHAT SCROLLING (interimText is intentionally not included)
-  // ==========================================================
-
-  useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'auto', block: 'nearest' });
-  }, [messages, isThinking]);
 
   // ==========================================================
   // CREATE CONVERSATION
@@ -507,7 +462,6 @@ const TutorSession = () => {
     }
 
     setIsSpeaking(false);
-    setReplayingId(null);
   };
 
   // Adds text to the end of the speech queue WITHOUT interrupting what is
@@ -549,7 +503,6 @@ const TutorSession = () => {
         if (pendingSpeechRef.current === 0) {
           logTutorEvent('speech finished');
           setIsSpeaking(false);
-          setReplayingId(null);
         }
       };
 
@@ -573,7 +526,7 @@ const TutorSession = () => {
   };
 
   // ==========================================================
-  // INITIAL GREETING
+  // INITIAL GREETING (spoken only)
   // ==========================================================
 
   const greeting = studentName
@@ -584,10 +537,6 @@ const TutorSession = () => {
     if (isLoadingStudentName || hasGreetedRef.current) return;
     hasGreetedRef.current = true;
 
-    setMessages((prev) => [
-      ...prev,
-      { id: nextMessageId(), sender: 'tutor', text: greeting },
-    ]);
     speak(greeting);
     // Speech is triggered once for this greeting, not for each render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -612,19 +561,6 @@ const TutorSession = () => {
     };
   }, []);
 
-  // ==========================================================
-  // MESSAGE HELPERS
-  // ==========================================================
-
-  const addTutorMessage = (text) => {
-    setMessages((prev) => [...prev, { id: nextMessageId(), sender: 'tutor', text }]);
-    speak(text);
-  };
-
-  const addStudentMessage = (text) => {
-    setMessages((prev) => [...prev, { id: nextMessageId(), sender: 'student', text }]);
-  };
-
   // Stops the current answer: cancels the network stream and the voice.
   const cancelTutorResponse = () => {
     logTutorEvent('tutor response cancelled', {
@@ -637,43 +573,7 @@ const TutorSession = () => {
   };
 
   // ==========================================================
-  // REPLAY A PREVIOUS MESSAGE (speaker icon)
-  // ==========================================================
-
-  // Builds what the tutor should say for a saved message.
-  const getMessageSpeech = (msg) => {
-    if (msg.tutor) {
-      return tutorToParts(msg.tutor).map(partToSpeech).filter(Boolean).join(' ');
-    }
-    return msg.text || ''; // greeting and plain messages
-  };
-
-  const replayMessage = (msg) => {
-    const text = getMessageSpeech(msg);
-    if (!text) return;
-
-    // Tapping the same icon again stops the voice.
-    if (isSpeaking && replayingId === msg.id) {
-      stopSpeaking();
-      return;
-    }
-
-    if (isListening) {
-      try {
-        recognitionRef.current?.stop();
-      } catch {
-        // Ignore stop errors.
-      }
-      setIsListening(false);
-    }
-
-    cancelTutorResponse(); // stops any current voice or streaming answer
-    setReplayingId(msg.id);
-    enqueueSpeech(text);
-  };
-
-  // ==========================================================
-  // HANDLE STUDENT MESSAGE (streaming)
+  // HANDLE STUDENT MESSAGE (streaming, spoken only)
   // ==========================================================
 
   const handleStudentMessage = async (text) => {
@@ -693,20 +593,16 @@ const TutorSession = () => {
     logTutorEvent('student message submitted', { characterCount: cleanText.length });
     // A new question replaces any answer that is still streaming or speaking.
     cancelTutorResponse();
-    setInterimText('');
 
-    addStudentMessage(cleanText);
     setIsThinking(true);
 
     const controller = new AbortController();
     abortRef.current = controller;
 
-    // Id of the tutor bubble for this answer. Created on the first part.
-    let tutorMessageId = null;
     let partCount = 0;
     let receivedAnyPart = false;
 
-    // Renders a part in the bubble and queues it for speech right away.
+    // Queues each part for speech right away.
     const handlePart = (part) => {
       if (controller.signal.aborted) return;
 
@@ -718,40 +614,13 @@ const TutorSession = () => {
         return; // ignore 'done' and unknown types
       }
 
+      if (!receivedAnyPart) setIsThinking(false);
       receivedAnyPart = true;
       partCount += 1;
       logTutorEvent('tutor response part received', {
         type: part.type,
         partNumber: partCount,
       });
-
-      if (tutorMessageId === null) {
-        tutorMessageId = nextMessageId();
-        const id = tutorMessageId;
-        setIsThinking(false);
-        setMessages((prev) => [
-          ...prev,
-          {
-            id,
-            sender: 'tutor',
-            text: part.type === 'message' ? part.text : '',
-            tutor: applyPartToTutor({}, part),
-          },
-        ]);
-      } else {
-        const id = tutorMessageId;
-        setMessages((prev) =>
-          prev.map((m) =>
-            m.id === id
-              ? {
-                  ...m,
-                  text: part.type === 'message' ? part.text : m.text,
-                  tutor: applyPartToTutor(m.tutor || {}, part),
-                }
-              : m
-          )
-        );
-      }
 
       enqueueSpeech(partToSpeech(part));
     };
@@ -847,12 +716,9 @@ const TutorSession = () => {
       setIsThinking(false);
 
       if (receivedAnyPart) {
-        // Part of the answer already showed and was spoken. Keep it.
         showNotice('The answer was cut short. Ask again if something is missing.');
       } else {
-        addTutorMessage(
-          "Sorry! I had a little trouble thinking about that question. Let's try again."
-        );
+        speak("Sorry! I had a little trouble thinking about that question. Let's try again.");
         showNotice('Something went wrong while talking to your math tutor.');
       }
     } finally {
@@ -943,44 +809,6 @@ const TutorSession = () => {
   };
 
   // ==========================================================
-  // STYLES
-  // ==========================================================
-
-const goToPractice = () => {
-  cancelTutorResponse(); // stop the voice and any streaming answer before leaving
-  navigate(`/practice?lesson=${encodeURIComponent(lessonId)}`);
-};
-
-  const tutorBubbleStyle = {
-    maxWidth: '82%',
-    padding: '14px 18px',
-    borderRadius: '20px',
-    borderBottomLeftRadius: '6px',
-    fontFamily: fontBody,
-    fontSize: '1rem',
-    fontWeight: 600,
-    lineHeight: 1.55,
-    background: palette.surface,
-    color: palette.ink,
-    border: `2px solid ${palette.mist}`,
-    borderLeft: `5px solid ${profile.color}`,
-  };
-
-  const studentBubbleStyle = {
-    maxWidth: '82%',
-    padding: '14px 18px',
-    borderRadius: '20px',
-    borderBottomRightRadius: '6px',
-    fontFamily: fontBody,
-    fontSize: '1rem',
-    fontWeight: 700,
-    lineHeight: 1.55,
-    background: profile.buttonGradient,
-    color: 'var(--color-on-primary)',
-    boxShadow: shadow.sm,
-  };
-
-  // ==========================================================
   // RENDER
   // ==========================================================
 
@@ -1028,10 +856,6 @@ const goToPractice = () => {
           max-width: calc(100vw - 32px);
         }
 
-        .ts-conversation {
-          overscroll-behavior: contain;
-        }
-
         .ts-text-input::placeholder {
           color: ${palette.slate};
           opacity: 0.8;
@@ -1043,12 +867,6 @@ const goToPractice = () => {
         }
         .focus-ring:focus:not(:focus-visible) {
           outline: none;
-        }
-
-        .ts-conversation::-webkit-scrollbar { width: 8px; }
-        .ts-conversation::-webkit-scrollbar-thumb {
-          background: ${palette.mist};
-          border-radius: 8px;
         }
 
         @media (prefers-reduced-motion: reduce) {
@@ -1110,10 +928,6 @@ const goToPractice = () => {
             transform: scale(0.78);
             transform-origin: top right;
           }
-
-          .ts-conversation {
-            padding: 42px 16px 8px !important;
-          }
         }
 
         @media (max-width: 575px) {
@@ -1125,12 +939,6 @@ const goToPractice = () => {
             font-size: 0.84rem !important;
             padding: 8px 12px !important;
           }
-          .ts-conversation { padding: 42px 12px 8px !important; }
-          .ts-bubble {
-            max-width: 90% !important;
-            font-size: 0.9rem !important;
-            padding: 11px 14px !important;
-          }
           .ts-dock { padding: 8px 12px calc(12px + env(safe-area-inset-bottom)) !important; }
           .ts-text-input { font-size: 0.9rem !important; padding: 11px 14px !important; }
           .ts-send-btn { width: 40px !important; height: 40px !important; }
@@ -1141,25 +949,6 @@ const goToPractice = () => {
             transform: none !important;
             max-width: none !important;
           }
-
-          .ts-practice-fab:hover { filter: brightness(1.05); }
-
-@media (max-width: 900px) {
-  .ts-practice-fab {
-    top: auto !important;
-    bottom: 170px !important;
-    margin-top: 0 !important;
-    right: 12px !important;
-    padding: 10px 14px 10px 10px !important;
-    font-size: 0.9rem !important;
-  }
-}
-
-@media (max-width: 575px) {
-  /* icon-only on small phones so it doesn't cover the chat */
-  .ts-practice-label { display: none; }
-  .ts-practice-fab { padding: 10px !important; }
-}
         }
       `}</style>
 
@@ -1338,253 +1127,19 @@ const goToPractice = () => {
               />
               Listening…
             </>
+          ) : isThinking ? (
+            <>
+              <ThinkingDots color={profile.color} reducedMotion={reducedMotion} />
+              {profile.label} is thinking…
+            </>
           ) : (
             `Talk or type to chat with ${profile.label}`
           )}
         </div>
       </div>
 
-      {/* Conversation (scrolls on its own, never hides behind the input) */}
-      <div
-        role="log"
-        aria-live="polite"
-        className="ts-conversation"
-        style={{
-          flex: 1,
-          minHeight: 0,
-          display: 'flex',
-          flexDirection: 'column',
-          justifyContent: 'safe center',
-          overflowY: 'auto',
-          padding: '8px 20px',
-          maxWidth: '680px',
-          width: '100%',
-          margin: '0 auto',
-        }}
-      >
-        <AnimatePresence initial={false}>
-          {messages.map((msg) => (
-            <motion.div
-              key={msg.id}
-              className={`ts-message ${
-                msg.sender === 'student' ? 'ts-message-student' : 'ts-message-tutor'
-              }`}
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              style={{
-                display: 'flex',
-                justifyContent: msg.sender === 'student' ? 'flex-end' : 'flex-start',
-                marginBottom: '10px',
-              }}
-            >
-              <div
-                className="ts-bubble"
-                style={msg.sender === 'student' ? studentBubbleStyle : tutorBubbleStyle}
-              >
-                {msg.text && <div>{msg.text}</div>}
-
-                {msg.sender === 'tutor' && msg.tutor && (
-                  <div style={{ marginTop: msg.text ? '16px' : 0 }}>
-                    {msg.tutor.steps?.length > 0 && (
-                      <div>
-                        <div style={{ fontWeight: 800, marginBottom: '10px' }}>
-                          Let's solve it step by step:
-                        </div>
-
-                        {msg.tutor.steps.map((step) => (
-                          <div key={step.step} style={{ marginBottom: '14px' }}>
-                            <div
-                              style={{
-                                fontWeight: 800,
-                                marginBottom: '4px',
-                                color: profile.deep,
-                              }}
-                            >
-                              Step {step.step}
-                            </div>
-
-                            <div style={{ marginBottom: '6px' }}>{step.explanation}</div>
-
-                            {step.calculation && (
-                              <div
-                                style={{
-                                  background: profile.soft,
-                                  border: `1.5px solid ${profile.color}55`,
-                                  borderRadius: '10px',
-                                  padding: '8px 12px',
-                                  fontWeight: 700,
-                                }}
-                              >
-                                {step.calculation}
-                              </div>
-                            )}
-                          </div>
-                        ))}
-                      </div>
-                    )}
-
-                    {msg.tutor.answer && (
-                      <div
-                        style={{
-                          marginTop: '16px',
-                          padding: '12px 14px',
-                          borderRadius: '12px',
-                          background: profile.soft,
-                          border: `2px solid ${profile.color}`,
-                        }}
-                      >
-                        <strong>Answer: </strong>
-                        {msg.tutor.answer}
-                      </div>
-                    )}
-
-                    {msg.tutor.hint && (
-                      <div style={{ marginTop: '12px', fontSize: '0.9rem' }}>
-                        <strong>💡 Hint:</strong> {msg.tutor.hint}
-                      </div>
-                    )}
-
-                    {msg.tutor.encouragement && (
-                      <div style={{ marginTop: '10px', fontWeight: 700 }}>
-                        {msg.tutor.encouragement}
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {msg.sender === 'tutor' && (
-                  <button
-                    type="button"
-                    onClick={() => replayMessage(msg)}
-                    className="focus-ring"
-                    aria-label={
-                      isSpeaking && replayingId === msg.id
-                        ? 'Stop reading'
-                        : 'Read this message aloud'
-                    }
-                    style={{
-                      marginTop: '10px',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      width: '34px',
-                      height: '34px',
-                      borderRadius: '50%',
-                      border: `2px solid ${profile.color}`,
-                      background: profile.soft,
-                      color: profile.deep,
-                      cursor: 'pointer',
-                    }}
-                  >
-                    {isSpeaking && replayingId === msg.id ? (
-                      <VolumeX size={16} />
-                    ) : (
-                      <Volume2 size={16} />
-                    )}
-                  </button>
-                )}
-              </div>
-            </motion.div>
-          ))}
-
-          {isThinking && (
-            <motion.div
-              key="thinking"
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.3, ease: easeOut }}
-              style={{ display: 'flex', justifyContent: 'flex-start', marginBottom: '10px' }}
-            >
-              <div className="ts-bubble" style={tutorBubbleStyle}>
-                <ThinkingDots color={profile.color} reducedMotion={reducedMotion} />
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-
-        {interimText && (
-          <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '10px' }}>
-            <div
-              className="ts-bubble"
-              style={{
-                ...studentBubbleStyle,
-                background: palette.surface,
-                color: palette.slate,
-                border: `2px dashed ${palette.faint}`,
-                boxShadow: 'none',
-                fontStyle: 'italic',
-              }}
-            >
-              {interimText}
-            </div>
-          </div>
-        )}
-
-        <div ref={messagesEndRef} />
-      </div>
-
-
-      {/* Floating "Let's practice" button (only when a lesson is selected) */}
-<AnimatePresence>
-  {lessonId && (
-    <motion.button
-      type="button"
-      onClick={goToPractice}
-      className="focus-ring ts-practice-fab"
-      aria-label="Let's practice"
-      initial={{ opacity: 0, x: 60 }}
-      animate={
-        reducedMotion
-          ? { opacity: 1, x: 0 }
-          : { opacity: 1, x: 0, y: [0, -6, 0] }
-      }
-      exit={{ opacity: 0, x: 60 }}
-      transition={{
-        opacity: { duration: 0.3 },
-        x: { type: 'spring', stiffness: 260, damping: 22, delay: 0.4 },
-        y: { duration: 2.4, repeat: Infinity, ease: 'easeInOut', delay: 1 },
-      }}
-      whileHover={{ scale: 1.06 }}
-      whileTap={{ scale: 0.94 }}
-      style={{
-        position: 'fixed',
-        right: '16px',
-        top: '50%',
-        marginTop: '-34px',
-        zIndex: 50,
-        display: 'flex',
-        alignItems: 'center',
-        gap: '10px',
-        padding: '12px 18px 12px 12px',
-        borderRadius: '999px',
-        border: '3px solid var(--color-surface)',
-        background: profile.buttonGradient,
-        color: 'var(--color-on-primary)',
-        fontFamily: fontDisplay,
-        fontWeight: 800,
-        fontSize: '1rem',
-        cursor: 'pointer',
-        boxShadow: `0 5px 0 ${profile.deep}, 0 12px 24px rgba(0,0,0,0.18)`,
-      }}
-    >
-      <span
-        style={{
-          width: '38px',
-          height: '38px',
-          borderRadius: '50%',
-          background: 'rgba(255,255,255,0.22)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}
-      >
-        <Rocket size={20} />
-      </span>
-      <span className="ts-practice-label">Let's practice!</span>
-    </motion.button>
-  )}
-</AnimatePresence>
+      {/* Spacer keeps the input dock at the bottom now that the chat is gone */}
+      <div style={{ flex: 1, minHeight: 0 }} />
 
       {/* Notice */}
       <AnimatePresence>
