@@ -7,6 +7,7 @@ import {
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { practiceRequest } from './Practice/practiceApi';
 import TutorAvatar from './TutorAvatar';
+import practiceBackground from '../assets/img/tutor-session/Peach Practice Study Board.png';
 
 const TUTOR_IDS = ['kanga', 'koala', 'pandy'];
 
@@ -48,9 +49,7 @@ function GameResults({ result, onRetry }) {
         {result.score >= 70 ? '🏆' : '🌱'}
       </div>
 
-      <p className="lesson-game-eyebrow">
-        GRADE {result.grade} · {result.subject}
-      </p>
+      <p className="lesson-game-eyebrow">{result.subject} LESSON</p>
 
       <h2>{result.score >= 70 ? 'Brilliant learning!' : 'Every try helps you grow!'}</h2>
 
@@ -114,7 +113,6 @@ export default function PracticeSessions() {
   const lessonId = searchParams.get('lesson') || '';
 
   const [tutorId] = useState(tutorFromStorage);
-  const [student, setStudent] = useState(null);
   const [attempt, setAttempt] = useState(null);
   const [phase, setPhase] = useState(lessonId ? 'loading' : 'error');
   const [questionIndex, setQuestionIndex] = useState(0);
@@ -158,7 +156,6 @@ export default function PracticeSessions() {
 
       if (signal?.aborted) return;
 
-      setStudent(data.student);
       setAttempt(data.attempt);
       setQuestionIndex(0);
       setSelectedAnswer('');
@@ -187,7 +184,6 @@ export default function PracticeSessions() {
       .then((data) => {
         if (controller.signal.aborted) return;
 
-        setStudent(data.student);
         setAttempt(data.attempt);
         setQuestionIndex(0);
         setSelectedAnswer('');
@@ -321,14 +317,17 @@ export default function PracticeSessions() {
     startAttempt();
   };
 
-  const tutorName = tutorId === 'pandy'
-    ? 'Pandy'
-    : tutorId === 'koala'
-      ? 'Koala'
-      : 'Kanga';
-
   return (
-    <main className="lesson-game-page">
+    <main
+      className="lesson-game-page"
+      style={{
+        background: '#fffdf9',
+        backgroundImage: `url("${practiceBackground}")`,
+        backgroundPosition: 'center top',
+        backgroundRepeat: 'no-repeat',
+        backgroundSize: 'cover',
+      }}
+    >
 
       <style>{`
         .lesson-game-page {
@@ -348,10 +347,10 @@ export default function PracticeSessions() {
           min-height: 100vh;
           width: 100%;
           padding: 22px 32px 55px;
-          background:
-            radial-gradient(ellipse at 5% 5%, #f0eaff 0%, transparent 30%),
-            radial-gradient(ellipse at 95% 20%, #fff0df 0%, transparent 28%),
-            #faf9ff;
+          position: relative;
+          background-position: center top;
+          background-repeat: no-repeat;
+          background-size: cover;
           color: var(--game-text);
           font-family: inherit;
           box-sizing: border-box;
@@ -463,43 +462,11 @@ export default function PracticeSessions() {
           text-transform: uppercase;
         }
 
-        .lesson-game-student-badge {
-          flex-shrink: 0;
-          display: flex;
-          align-items: center;
-          gap: 12px;
-          padding: 12px 17px;
-          border: 1px solid white;
-          border-radius: 17px;
-          background: rgba(255,255,255,.82);
-          box-shadow: 0 4px 15px rgba(80,60,120,.05);
-          font-size: 13px;
-          font-weight: 750;
-        }
-
-        .lesson-game-student-badge > span:first-child {
-          display: grid;
-          place-items: center;
-          width: 38px;
-          height: 38px;
-          border-radius: 12px;
-          background: var(--game-orange-light);
-          font-size: 20px;
-        }
-
-        .lesson-game-student-badge small {
-          display: block;
-          margin-top: 4px;
-          color: var(--game-muted);
-          font-size: 11px;
-          font-weight: 600;
-        }
-
-        /* Lesson and tutor columns */
+        /* Lesson and tutor */
 
         .lesson-game-main {
           display: grid;
-          grid-template-columns: minmax(0, 1fr) 265px;
+          grid-template-columns: minmax(0, 1fr);
           align-items: stretch;
           gap: 22px;
         }
@@ -671,81 +638,48 @@ export default function PracticeSessions() {
           color: var(--game-purple-dark);
         }
 
-        /* Tutor panel */
+        /* Avatar placement follows the tutor session layout. */
 
-        .lesson-game-coach {
+        .lesson-game-avatar-area {
           position: relative;
-          display: flex;
-          flex-direction: column;
-          align-items: center;
-          justify-content: flex-start;
-          min-width: 0;
-          min-height: 410px;
-          padding: 25px 19px;
-          border: 1px solid var(--game-orange-border);
-          border-radius: 25px;
-          background: linear-gradient(155deg, #fff7ed, #fff 65%);
-          text-align: center;
-          box-shadow: 0 8px 25px rgba(110,76,42,.05);
-          overflow: hidden;
-        }
-
-        .lesson-game-coach-art {
-          position: relative;
-          display: grid;
-          place-items: center;
+          flex: none;
           width: 100%;
-          min-height: 185px;
-          margin-bottom: 14px;
-          border-radius: 21px;
-          background: linear-gradient(140deg, #f1ebff, #fff0df);
+          height: 250px;
+          padding: 14px 20px 8px;
         }
 
-        .lesson-game-coach-art > div,
-        .lesson-game-coach-art > img {
-          position: relative;
-          z-index: 1;
-          max-width: 100%;
-        }
-
-        .lesson-game-coach-sparkle {
+        .lesson-game-avatar-stage {
           position: absolute;
-          color: var(--game-orange);
-          font-size: 25px;
+          z-index: 5;
+          top: 110px;
+          right: 18%;
         }
 
-        .sparkle-one {
-          top: 22px;
-          left: 22px;
-        }
-
-        .sparkle-two {
-          right: 22px;
-          bottom: 22px;
-          color: var(--game-purple);
-        }
-
-        .lesson-game-coach-name {
-          margin: 5px 0 7px;
+        .lesson-game-avatar-status {
+          position: absolute;
+          bottom: 8px;
+          left: 50%;
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          min-height: 28px;
+          padding: 4px 12px;
+          transform: translateX(-50%);
+          border: 1px solid rgba(230, 224, 255, .9);
+          border-radius: 999px;
+          background: rgba(255, 255, 255, .94);
+          box-shadow: 0 4px 14px rgba(55, 35, 150, .1);
           color: var(--game-text);
-          font-size: 19px;
-          font-weight: 850;
+          font-size: 12px;
+          font-weight: 750;
+          white-space: nowrap;
         }
 
-        .lesson-game-coach-name span {
-          display: block;
-          margin-top: 5px;
-          color: var(--game-muted);
-          font-size: 12px;
-          font-weight: 600;
-        }
-
-        .lesson-game-coach-copy {
-          max-width: 210px;
-          margin: 7px 0 19px;
-          color: #858096;
-          font-size: 12px;
-          line-height: 1.7;
+        .lesson-game-avatar-status span {
+          width: 7px;
+          height: 7px;
+          border-radius: 50%;
+          background: var(--game-green);
         }
 
         /* Questions */
@@ -1129,6 +1063,49 @@ export default function PracticeSessions() {
           outline-offset: 3px;
         }
 
+        @media (min-width: 901px) and (max-width: 1200px) {
+          .lesson-game-avatar-area {
+            height: 280px;
+          }
+
+          .lesson-game-avatar-stage {
+            right: 6%;
+            top: 230px;
+          }
+        }
+
+        @media (max-width: 900px) {
+          .lesson-game-avatar-area {
+            height: 200px;
+            padding: 0 12px;
+          }
+
+          .lesson-game-avatar-stage {
+            top: 82px;
+            right: 7%;
+            transform: scale(.78);
+            transform-origin: top right;
+          }
+
+          .lesson-game-avatar-status {
+            bottom: -34px;
+          }
+        }
+
+        @media (max-width: 575px) {
+          .lesson-game-avatar-area {
+            height: 138px;
+          }
+
+          .lesson-game-avatar-stage {
+            display: none;
+          }
+
+          .lesson-game-avatar-status {
+            font-size: 11px;
+          }
+        }
+
         /* Desktop and smaller laptops */
 
         @media (min-width: 1100px) {
@@ -1140,13 +1117,6 @@ export default function PracticeSessions() {
             padding: 36px;
           }
 
-          .lesson-game-coach {
-            padding: 27px 20px;
-          }
-
-          .lesson-game-coach-art {
-            min-height: 200px;
-          }
         }
 
         /* Tablets and iPad Pro */
@@ -1157,7 +1127,6 @@ export default function PracticeSessions() {
           }
 
           .lesson-game-main {
-            grid-template-columns: minmax(0, 1fr) 225px;
             gap: 17px;
           }
 
@@ -1165,13 +1134,6 @@ export default function PracticeSessions() {
             padding: 25px;
           }
 
-          .lesson-game-coach {
-            padding: 21px 15px;
-          }
-
-          .lesson-game-coach-art {
-            min-height: 170px;
-          }
         }
 
         /* iPad portrait and smaller tablets */
@@ -1182,7 +1144,6 @@ export default function PracticeSessions() {
           }
 
           .lesson-game-main {
-            grid-template-columns: minmax(0, 1fr) 210px;
             gap: 15px;
           }
 
@@ -1192,14 +1153,6 @@ export default function PracticeSessions() {
 
           .lesson-game-board {
             padding: 22px;
-          }
-
-          .lesson-game-coach {
-            min-height: 370px;
-          }
-
-          .lesson-game-coach-art {
-            min-height: 150px;
           }
 
           .lesson-game-option {
@@ -1216,32 +1169,6 @@ export default function PracticeSessions() {
 
           .lesson-game-board {
             min-height: auto;
-          }
-
-          .lesson-game-coach {
-            min-height: auto;
-            display: grid;
-            grid-template-columns: 115px minmax(0, 1fr);
-            align-items: center;
-            gap: 8px 17px;
-            padding: 17px;
-            text-align: left;
-          }
-
-          .lesson-game-coach-art {
-            grid-row: span 3;
-            min-height: 125px;
-            margin: 0;
-          }
-
-          .lesson-game-coach-name {
-            margin: 0;
-            font-size: 17px;
-          }
-
-          .lesson-game-coach-copy {
-            max-width: none;
-            margin: 0;
           }
 
         }
@@ -1274,10 +1201,6 @@ export default function PracticeSessions() {
 
           .lesson-game-heading h1 {
             font-size: 27px;
-          }
-
-          .lesson-game-student-badge {
-            width: 100%;
           }
 
           .lesson-game-main {
@@ -1327,20 +1250,6 @@ export default function PracticeSessions() {
             justify-content: stretch;
           }
 
-          .lesson-game-coach {
-            grid-template-columns: 95px minmax(0, 1fr);
-            padding: 14px;
-            border-radius: 20px;
-          }
-
-          .lesson-game-coach-art {
-            min-height: 110px;
-          }
-
-          .lesson-game-coach-copy {
-            font-size: 11px;
-          }
-
           .lesson-game-result-actions {
             flex-direction: column;
           }
@@ -1375,19 +1284,6 @@ export default function PracticeSessions() {
             font-size: 24px;
           }
 
-          .lesson-game-coach {
-            grid-template-columns: 80px minmax(0, 1fr);
-            gap: 8px 11px;
-          }
-
-          .lesson-game-coach-art {
-            min-height: 95px;
-          }
-
-          .lesson-game-coach-name {
-            font-size: 15px;
-          }
-
           .lesson-game-intro h2 {
             font-size: 21px;
           }
@@ -1398,11 +1294,10 @@ export default function PracticeSessions() {
         @media (min-width: 681px) and (max-width: 1100px)
           and (orientation: landscape) {
           .lesson-game-main {
-            grid-template-columns: minmax(0, 1fr) 230px;
+            grid-template-columns: minmax(0, 1fr);
           }
 
-          .lesson-game-board,
-          .lesson-game-coach {
+          .lesson-game-board {
             min-height: 390px;
           }
         }
@@ -1437,6 +1332,17 @@ export default function PracticeSessions() {
         </nav>
       </header>
 
+      <div className="lesson-game-avatar-area">
+        <div className="lesson-game-avatar-stage">
+          <TutorAvatar tutorId={tutorId} speaking={speaking} size={140} />
+        </div>
+
+        <div className="lesson-game-avatar-status" aria-live="polite">
+          <span aria-hidden="true" />
+          {speaking ? 'Speaking…' : 'Ready to play'}
+        </div>
+      </div>
+
       <div className="lesson-game-layout">
 
         {/* Loading */}
@@ -1445,7 +1351,7 @@ export default function PracticeSessions() {
           <section className="lesson-game-message" role="status">
             <span>🧠</span>
             <h1>Getting your lesson ready…</h1>
-            <p>Your grade and lesson are being checked.</p>
+            <p>Your lesson selection is being checked.</p>
           </section>
         )}
 
@@ -1477,12 +1383,12 @@ export default function PracticeSessions() {
 
         {/* Main lesson */}
 
-        {attempt && student && phase !== 'loading' && phase !== 'error' && (
+        {attempt && phase !== 'loading' && phase !== 'error' && (
           <>
             <section className="lesson-game-heading">
               <div>
                 <p className="lesson-game-eyebrow">
-                  GRADE {student.grade} · {attempt.subject}
+                  {attempt.subject}
                 </p>
 
                 <h1>
@@ -1492,13 +1398,6 @@ export default function PracticeSessions() {
                 <p>{attempt.summary}</p>
               </div>
 
-              <div className="lesson-game-student-badge">
-                <span aria-hidden="true">🎒</span>
-                <span>
-                  {student.name || 'Math Explorer'}
-                  <small>Grade {student.grade}</small>
-                </span>
-              </div>
             </section>
 
             <div className="lesson-game-main">
@@ -1681,38 +1580,6 @@ export default function PracticeSessions() {
 
               </section>
 
-              {/* Tutor panel */}
-
-              <aside className="lesson-game-coach" aria-label="Your speaking math coach">
-
-                <div className="lesson-game-coach-art">
-                  <span className="lesson-game-coach-sparkle sparkle-one" aria-hidden="true">
-                    ✦
-                  </span>
-
-                  <span className="lesson-game-coach-sparkle sparkle-two" aria-hidden="true">
-                    ✧
-                  </span>
-
-                  <TutorAvatar
-                    tutorId={tutorId}
-                    speaking={speaking}
-                    size={154}
-                  />
-                </div>
-
-                <p className="lesson-game-coach-name">
-                  {tutorName}
-                  <span>your coach</span>
-                </p>
-
-                <p className="lesson-game-coach-copy">
-                  {speaking
-                    ? 'I’m talking you through it!'
-                    : 'I’ll cheer you on and read the lesson aloud.'}
-                </p>
-
-              </aside>
             </div>
           </>
         )}
