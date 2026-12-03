@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   ArrowLeft, ArrowRight, Check, CheckCircle2, Home,
-  RotateCcw, Sparkles, Volume2, VolumeX, XCircle
+  RotateCcw, Sparkles, XCircle
 } from 'lucide-react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { practiceRequest } from './Practice/practiceApi';
@@ -38,7 +38,7 @@ function requestLessonAttempt(lessonId, signal) {
   });
 }
 
-function GameResults({ result, onRetry, speaking, onSpeak }) {
+function GameResults({ result, onRetry }) {
   const stars = result.score >= 90 ? 3 : result.score >= 70 ? 2 : result.score >= 40 ? 1 : 0;
   const review = result.reviews || [];
 
@@ -104,10 +104,6 @@ function GameResults({ result, onRetry, speaking, onSpeak }) {
         ))}
       </div>
 
-      <button className="lesson-game-speak" type="button" onClick={onSpeak}>
-        {speaking ? <VolumeX size={18} /> : <Volume2 size={18} />}
-        Hear your result
-      </button>
     </section>
   );
 }
@@ -323,14 +319,6 @@ export default function PracticeSessions() {
     setPhase('loading');
     setError('');
     startAttempt();
-  };
-
-  const hearLesson = () => {
-    if (!attempt) return;
-
-    speak(
-      `${attempt.title}. ${attempt.summary} ${attempt.steps.join('. ')} For example: ${attempt.example}`
-    );
   };
 
   const tutorName = tutorId === 'pandy'
@@ -760,32 +748,6 @@ export default function PracticeSessions() {
           line-height: 1.7;
         }
 
-        .lesson-game-speak {
-          display: inline-flex;
-          align-items: center;
-          justify-content: center;
-          gap: 8px;
-          min-height: 42px;
-          padding: 10px 15px;
-          border: 1px solid #ccebe3;
-          border-radius: 12px;
-          background: #edfaf6;
-          color: #198b79;
-          font-size: 12px;
-          font-weight: 800;
-          cursor: pointer;
-          transition: all .2s ease;
-        }
-
-        .lesson-game-speak:hover:not(:disabled) {
-          background: #dcf5ed;
-        }
-
-        .lesson-game-speak:disabled {
-          opacity: .65;
-          cursor: not-allowed;
-        }
-
         /* Questions */
 
         .lesson-game-question {
@@ -1114,10 +1076,6 @@ export default function PracticeSessions() {
           font-size: 12px;
         }
 
-        .lesson-game-results > .lesson-game-speak {
-          margin-top: 20px;
-        }
-
         /* Loading and error */
 
         .lesson-game-message {
@@ -1286,9 +1244,6 @@ export default function PracticeSessions() {
             margin: 0;
           }
 
-          .lesson-game-coach .lesson-game-speak {
-            justify-self: start;
-          }
         }
 
         /* Mobile */
@@ -1383,12 +1338,6 @@ export default function PracticeSessions() {
           }
 
           .lesson-game-coach-copy {
-            font-size: 11px;
-          }
-
-          .lesson-game-coach .lesson-game-speak {
-            min-height: 39px;
-            padding: 8px 11px;
             font-size: 11px;
           }
 
@@ -1727,12 +1676,6 @@ export default function PracticeSessions() {
                   <GameResults
                     result={result}
                     onRetry={replayLesson}
-                    speaking={speaking}
-                    onSpeak={() =>
-                      speak(
-                        `You scored ${result.score} percent on ${result.title}. ${result.correct} out of ${result.total} correct on your first try. You solved ${result.solved} questions. Keep learning!`
-                      )
-                    }
                   />
                 )}
 
@@ -1768,20 +1711,6 @@ export default function PracticeSessions() {
                     ? 'I’m talking you through it!'
                     : 'I’ll cheer you on and read the lesson aloud.'}
                 </p>
-
-                <button
-                  className="lesson-game-speak"
-                  type="button"
-                  onClick={
-                    phase === 'complete'
-                      ? () => speak(`Your score is ${result?.score} percent. Keep practising and you will get even stronger!`)
-                      : hearLesson
-                  }
-                  disabled={!attempt || speaking}
-                >
-                  {speaking ? <VolumeX size={17} /> : <Volume2 size={17} />}
-                  {speaking ? 'Speaking…' : 'Hear the lesson'}
-                </button>
 
               </aside>
             </div>
