@@ -321,12 +321,9 @@ export default function PracticeSessions() {
     <main
       className="lesson-game-page"
       style={{
-  backgroundColor: '#fffdf9',
-  backgroundImage: `url("${practiceBackground}")`,
-  backgroundPosition: 'center top',
-  backgroundRepeat: 'no-repeat',
-  backgroundSize: 'contain',
-}}
+        backgroundColor: '#fffdf9',
+        backgroundImage: `url("${practiceBackground}")`,
+      }}
     >
 
       <style>{`
@@ -350,7 +347,7 @@ export default function PracticeSessions() {
           position: relative;
           background-position: center top;
           background-repeat: no-repeat;
-background-size: contain;
+          background-size: 100% auto;
           color: var(--game-text);
           font-family: inherit;
           box-sizing: border-box;
@@ -1358,6 +1355,294 @@ background-size: contain;
 
   .lesson-game-board {
     padding: 22px;
+  }
+}
+
+@media (min-width: 901px) {
+  .lesson-game-page {
+    height: 100vh;
+    min-height: 0;
+    padding: 0;
+    overflow: hidden;
+    background-size: 100% auto;
+  }
+
+  .lesson-game-header {
+    position: absolute;
+    z-index: 4;
+    top: 18px;
+    right: 4%;
+    width: auto;
+    max-width: none;
+    margin: 0;
+  }
+
+  .lesson-game-avatar-area {
+    position: absolute;
+    z-index: 2;
+    top: 11.2vw;
+    left: 0;
+    width: 100%;
+    height: 0;
+    padding: 0;
+    pointer-events: none;
+  }
+
+  .lesson-game-avatar-stage {
+    top: 110px;
+    right: 18%;
+    pointer-events: auto;
+  }
+
+  .lesson-game-avatar-status {
+    top: 260px;
+    right: 18%;
+    bottom: auto;
+    left: auto;
+    transform: none;
+  }
+
+  .lesson-game-layout {
+    position: absolute;
+    z-index: 1;
+    top: 11.2vw;
+    left: 10%;
+    display: flex;
+    flex-direction: column;
+    width: 60%;
+    height: 34.7vw;
+    max-width: none;
+    margin: 0;
+    overflow: hidden;
+  }
+
+  .lesson-game-heading {
+    flex: none;
+    gap: 0;
+    margin: 0;
+    padding: 7px 24px 8px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+
+  .lesson-game-heading > div:first-child {
+    width: 100%;
+    max-width: none;
+  }
+
+  .lesson-game-heading h1 {
+    margin: 4px 0;
+    font-size: clamp(20px, 2.2vw, 30px);
+  }
+
+  .lesson-game-heading > div:first-child > p:last-child {
+    font-size: 12px;
+    line-height: 1.4;
+  }
+
+  .lesson-game-main {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    gap: 0;
+  }
+
+  .lesson-game-board {
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    padding: 8px 24px 18px;
+    overflow-y: auto;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .lesson-game-intro-art {
+    margin-bottom: 8px;
+    font-size: 20px;
+  }
+
+  .lesson-game-intro h2 {
+    margin: 4px 0 10px;
+    font-size: clamp(19px, 1.8vw, 25px);
+  }
+
+  .lesson-game-intro ol {
+    gap: 6px;
+    margin-bottom: 10px;
+  }
+
+  .lesson-game-intro ol li {
+    font-size: 12px;
+    line-height: 1.4;
+  }
+
+  .lesson-game-intro ol li span {
+    width: 23px;
+    height: 23px;
+  }
+
+  .lesson-game-example {
+    padding: 11px;
+  }
+
+  .lesson-game-example strong {
+    margin-bottom: 3px;
+    font-size: 12px;
+  }
+
+  .lesson-game-example p {
+    font-size: 12px;
+    line-height: 1.4;
+  }
+
+  .lesson-game-challenge {
+    margin: 8px 0;
+    font-size: 12px;
+  }
+
+  .lesson-game-button {
+    min-height: 42px;
+    padding: 9px 16px;
+  }
+
+  .lesson-game-progress {
+    margin-bottom: 16px;
+  }
+
+  .lesson-game-question h2 {
+    margin-bottom: 14px;
+    font-size: clamp(19px, 2vw, 26px);
+  }
+
+  .lesson-game-option {
+    min-height: 52px;
+  }
+
+  .lesson-game-feedback {
+    margin-top: 12px;
+    padding: 12px;
+  }
+
+  .lesson-game-question-actions {
+    margin-top: 14px;
+  }
+
+  .lesson-game-message {
+    flex: 1;
+    min-height: 0;
+    padding: 20px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+}
+
+@media (min-width: 901px) and (min-aspect-ratio: 1685/1000) {
+  .lesson-game-page {
+    background-size: auto 100vh;
+  }
+
+  .lesson-game-avatar-area {
+    top: 18.8vh;
+    left: 50%;
+    width: 168.5vh;
+    transform: translateX(-50%);
+  }
+
+  .lesson-game-layout {
+    top: 18.8vh;
+    left: calc((100vw - 168.5vh) / 2 + 16.85vh);
+    width: 101.1vh;
+    height: 58.5vh;
+  }
+}
+
+@media (max-width: 900px) {
+  .lesson-game-page {
+    height: auto;
+    min-height: 100vh;
+    background-size: auto 100vh;
+  }
+
+  .lesson-game-header {
+    position: relative;
+    top: auto;
+    right: auto;
+    max-width: 1200px;
+    margin: 0 auto 17px;
+  }
+
+  .lesson-game-avatar-area {
+    position: relative;
+    top: auto;
+    left: auto;
+    width: 100%;
+    height: 200px;
+    padding: 0 12px;
+  }
+
+  .lesson-game-avatar-stage {
+    top: 82px;
+    right: 7%;
+    transform: scale(.78);
+    transform-origin: top right;
+  }
+
+  .lesson-game-avatar-status {
+    top: auto;
+    right: auto;
+    bottom: -34px;
+    left: 50%;
+    transform: translateX(-50%);
+  }
+
+  .lesson-game-layout {
+    position: relative;
+    top: auto;
+    left: auto;
+    width: 100%;
+    height: auto;
+    max-width: 1200px;
+    margin: 0 auto;
+    overflow: visible;
+  }
+
+  .lesson-game-main {
+    display: grid;
+  }
+
+  .lesson-game-board {
+    height: auto;
+    min-height: 410px;
+    overflow: visible;
+    border: 1px solid #eeeaf5;
+    border-radius: 25px;
+    background: white;
+    box-shadow: 0 8px 28px rgba(64,48,110,.06);
+  }
+
+  .lesson-game-message {
+    min-height: 370px;
+    padding: 30px;
+    border: 1px solid #eeeaf5;
+    border-radius: 25px;
+    background: white;
+    box-shadow: 0 8px 25px rgba(64,48,110,.06);
+  }
+}
+
+@media (max-width: 575px) {
+  .lesson-game-avatar-area {
+    height: 138px;
+  }
+
+  .lesson-game-avatar-stage {
+    display: none;
   }
 }
       `}</style>
