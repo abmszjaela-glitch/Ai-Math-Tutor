@@ -1,1369 +1,379 @@
-import { API_URL } from '../config/api';
-import { useEffect, useRef, useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { AlertCircle, ArrowLeft, Home, Mic, MicOff, Send, Sparkles } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { useCallback, useEffect, useState } from 'react';
+import { ArrowLeft, ArrowRight, Check, CheckCircle2, Home, RotateCcw, Sparkles, Volume2, VolumeX, XCircle } from 'lucide-react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { practiceRequest } from './Practice/practiceApi';
 import TutorAvatar from './TutorAvatar';
-import { colors } from '../theme/colors';
 import practiceBackground from '../assets/img/tutor-session/Peach Practice Study Board.png';
+import './PracticeSessions.css';
 
-const easeOut = [0.25, 0.1, 0.25, 1];
-const AVATAR_NAMES = { kanga: 'Kangaroo', pandy: 'Panda', koala: 'Koala' };
-const STORAGE_KEY = 'selectedTutorId';
+const TUTOR_IDS = ['kanga', 'koala', 'pandy'];
 
-// ============================================================
-// DESIGN TOKENS (light theme)
-// ============================================================
-
-const palette = {
-  ink: colors.ink,
-  paper: colors.page,
-  card: colors.surface,
-  surface: colors.soft,
-  mist: colors.border,
-  slate: colors.text,
-  faint: colors.text,
-  listening: colors.primary,
-};
-
-const fontDisplay = "'Baloo 2', 'Fredoka', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
-const fontBody = "'Nunito', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
-
-const shadow = {
-  sm: '0 3px 0 var(--color-shadow)',
-  md: '0 4px 0 var(--color-shadow)',
-  lg: 'var(--shadow-card)',
-};
-
-// Every tutor shares the Home identity; character art provides individuality.
-const tutorAppearance = {
-  color: colors.primary,
-  deep: colors.deep,
-  soft: colors.primarySoft,
-  gradient: colors.primary,
-  buttonGradient: colors.primary,
-};
-
-// ============================================================
-// TUTOR PROFILES
-// Speech uses the plain browser default voice at normal speed.
-// ============================================================
-
-const tutorProfiles = {
-  kanga: {
-    label: 'Kanga',
-    greeting:
-      "G'day, I'm Kanga! I'm so excited to help you learn maths today. Tap the microphone and ask me anything, or type your question below.",
-    ...tutorAppearance,
-  },
-  pandy: {
-    label: 'Pandy',
-    greeting:
-      "G'day, I'm Pandy! Ready to work through some maths together? Tap the microphone or type your question below.",
-    ...tutorAppearance,
-  },
-  koala: {
-    label: 'Koala',
-    greeting:
-      "G'day, I'm Koala! Let's take maths nice and easy together. Tap the microphone and ask me anything, or type your question below.",
-    ...tutorAppearance,
-  },
-};
-
-const DEFAULT_TUTOR_ID = 'kanga';
-const LOG_PREFIX = '[TutorSession]';
-
-const logTutorEvent = (event, details = {}) => {
-  console.info(LOG_PREFIX, event, details);
-};
-
-// ============================================================
-// STREAMING / SPEECH HELPERS
-// ============================================================
-
-// Split text into sentences without breaking decimals like "3.5".
-const splitSentences = (text) =>
-  text
-    .split(/(?<=[.!?])\s+/)
-    .map((s) => s.trim())
-    .filter(Boolean);
-
-// What the tutor says out loud for each streamed part.
-const partToSpeech = (part) => {
-  switch (part.type) {
-    case 'message':
-      return part.text;
-    case 'step':
-      return part.explanation ? `Step ${part.step}. ${part.explanation}` : '';
-    case 'answer':
-      return part.text ? `The answer is ${part.text}.` : '';
-    case 'hint':
-      return part.text ? `Hint: ${part.text}` : '';
-    case 'encouragement':
-      return part.text;
-    default:
-      return '';
+function tutorFromStorage() {
+  try {
+    const stored = window.localStorage.getItem('selectedTutorId');
+    return TUTOR_IDS.includes(stored) ? stored : 'kanga';
+  } catch {
+    return 'kanga';
   }
-};
+}
 
-// Turn a complete tutor object into the same list of parts the stream sends.
-// Used as a fallback when the backend still returns plain JSON.
-const tutorToParts = (tutor) => {
-  const parts = [];
-  if (tutor.message?.trim()) parts.push({ type: 'message', text: tutor.message.trim() });
-  tutor.steps?.forEach((step) => parts.push({ type: 'step', ...step }));
-  if (tutor.answer) parts.push({ type: 'answer', text: String(tutor.answer) });
-  if (tutor.hint) parts.push({ type: 'hint', text: tutor.hint });
-  if (tutor.encouragement) parts.push({ type: 'encouragement', text: tutor.encouragement });
-  return parts;
-};
-
-// ============================================================
-// HOOKS
-// ============================================================
-
-const usePrefersReducedMotion = () => {
-  const [reduced, setReduced] = useState(() =>
-    Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
-  );
-
-  useEffect(() => {
-    if (!window.matchMedia) return;
-    const query = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const handleChange = (e) => setReduced(e.matches);
-    if (query.addEventListener) query.addEventListener('change', handleChange);
-    else query.addListener(handleChange);
-    return () => {
-      if (query.removeEventListener) query.removeEventListener('change', handleChange);
-      else query.removeListener(handleChange);
-    };
-  }, []);
-
-  return reduced;
-};
-
-// Smaller avatar on short or narrow screens.
-const useAvatarSize = () => {
-  const compute = () =>
-    window.innerWidth < 576 || window.innerHeight < 700 ? 104 : 140;
-
-  const [size, setSize] = useState(compute);
-
-  useEffect(() => {
-    const onResize = () => setSize(compute());
-    window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
-  }, []);
-
-  return size;
-};
-
-// ============================================================
-// SOUND BARS
-// ============================================================
-
-const SoundBars = ({ active, reducedMotion, color = 'var(--color-surface)', count = 4, height = 15 }) => (
-  <div style={{ display: 'flex', alignItems: 'flex-end', gap: '3px', height }}>
-    {Array.from({ length: count }).map((_, i) =>
-      reducedMotion ? (
-        <span
-          key={i}
-          style={{
-            display: 'block',
-            width: '3px',
-            height: active ? '70%' : '30%',
-            borderRadius: '2px',
-            background: color,
-          }}
-        />
-      ) : (
-        <motion.span
-          key={i}
-          animate={active ? { scaleY: [0.3, 1, 0.45, 0.85, 0.3] } : { scaleY: 0.3 }}
-          transition={{
-            duration: 0.9,
-            repeat: active ? Infinity : 0,
-            ease: 'easeInOut',
-            delay: i * 0.12,
-          }}
-          style={{
-            display: 'block',
-            width: '3px',
-            height: '100%',
-            borderRadius: '2px',
-            background: color,
-            transformOrigin: 'bottom',
-          }}
-        />
-      )
-    )}
-  </div>
-);
-
-// ============================================================
-// THINKING DOTS
-// ============================================================
-
-const ThinkingDots = ({ color, reducedMotion }) => (
-  <div style={{ display: 'flex', gap: '5px', padding: '3px 2px' }}>
-    {[0, 1, 2].map((i) =>
-      reducedMotion ? (
-        <span
-          key={i}
-          style={{
-            width: 6,
-            height: 6,
-            borderRadius: '50%',
-            background: color,
-            opacity: 0.5 + i * 0.15,
-          }}
-        />
-      ) : (
-        <motion.span
-          key={i}
-          animate={{ y: [0, -5, 0] }}
-          transition={{ duration: 0.9, repeat: Infinity, ease: 'easeInOut', delay: i * 0.15 }}
-          style={{
-            width: 6,
-            height: 6,
-            borderRadius: '50%',
-            background: color,
-            display: 'inline-block',
-          }}
-        />
-      )
-    )}
-  </div>
-);
-
-// ============================================================
-// MAIN COMPONENT
-// ============================================================
-
-const TutorSession = () => {
-  const navigate = useNavigate();
-  const reducedMotion = usePrefersReducedMotion();
-  const avatarSize = useAvatarSize();
-
-  const [tutorId] = useState(() => {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    return saved && tutorProfiles[saved] ? saved : DEFAULT_TUTOR_ID;
-  });
-
-  const profile = tutorProfiles[tutorId] || tutorProfiles[DEFAULT_TUTOR_ID];
-
-  const [studentName, setStudentName] = useState('');
-  const [isLoadingStudentName, setIsLoadingStudentName] = useState(true);
-  const [isListening, setIsListening] = useState(false);
-  const [isSpeaking, setIsSpeaking] = useState(false);
-  const [isThinking, setIsThinking] = useState(false);
-  const [micSupported] = useState(() =>
-    Boolean(window.SpeechRecognition || window.webkitSpeechRecognition)
-  );
-  const [notice, setNotice] = useState(null);
-  const [conversationId, setConversationId] = useState(null);
-  const [lessonId] = useState(() => new URLSearchParams(window.location.search).get('lesson'));
-  const [isSessionReady, setIsSessionReady] = useState(false);
-  const [textInput, setTextInput] = useState('');
-
-  const recognitionRef = useRef(null);
-  const hasGreetedRef = useRef(false);
-  const noticeTimeoutRef = useRef(null);
-  const handleStudentMessageRef = useRef(null);
-  const speakTokenRef = useRef(0);
-  const pendingSpeechRef = useRef(0); // utterances queued but not finished
-  const abortRef = useRef(null); // AbortController for the active stream
-
-  const showNotice = (text) => {
-    logTutorEvent('notice', { text });
-    setNotice(text);
-    if (noticeTimeoutRef.current) clearTimeout(noticeTimeoutRef.current);
-    noticeTimeoutRef.current = setTimeout(() => setNotice(null), 4000);
-  };
-
-  useEffect(() => {
-    const controller = new AbortController();
-    let active = true;
-
-    const loadStudentName = async () => {
-      try {
-        const response = await fetch(`${API_URL}/students/me`, {
-          credentials: 'include',
-          signal: controller.signal,
-        });
-
-        if (response.status === 401) {
-          navigate('/login', { replace: true });
-          return;
-        }
-
-        const data = await response.json();
-        if (!response.ok || !data.success) {
-          throw new Error(data.message || 'Unable to load student profile');
-        }
-
-        if (active) setStudentName(data.student?.name?.trim() || '');
-      } catch (error) {
-        if (error.name !== 'AbortError') {
-          console.error(LOG_PREFIX, 'student name unavailable', error);
-          if (active) setStudentName('');
-        }
-      } finally {
-        if (active) setIsLoadingStudentName(false);
-      }
-    };
-
-    loadStudentName();
-    return () => {
-      active = false;
-      controller.abort();
-    };
-  }, [navigate]);
-
-  // ==========================================================
-  // SPEECH RECOGNITION (microphone input)
-  // ==========================================================
-
-  useEffect(() => {
-    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SpeechRecognition) {
-      logTutorEvent('speech recognition unavailable');
-      return;
-    }
-
-    const recognition = new SpeechRecognition();
-    recognition.continuous = false;
-    recognition.interimResults = true;
-    recognition.lang = 'en-AU';
-
-    recognition.onresult = (event) => {
-      let finalTranscript = '';
-
-      for (let i = event.resultIndex; i < event.results.length; i++) {
-        if (event.results[i].isFinal) finalTranscript += event.results[i][0].transcript;
-      }
-
-      logTutorEvent('speech recognition result', {
-        hasFinalTranscript: Boolean(finalTranscript.trim()),
-      });
-
-      if (finalTranscript.trim()) {
-        handleStudentMessageRef.current?.(finalTranscript.trim());
-      }
-    };
-
-    recognition.onend = () => {
-      logTutorEvent('speech recognition ended');
-      setIsListening(false);
-    };
-
-    recognition.onerror = (event) => {
-      console.warn(LOG_PREFIX, 'speech recognition error', { error: event.error });
-      setIsListening(false);
-    };
-
-    logTutorEvent('speech recognition ready', { language: recognition.lang });
-    recognitionRef.current = recognition;
-
-    return () => {
-      recognition.onresult = null;
-      recognition.onend = null;
-      recognition.onerror = null;
-      try {
-        recognition.abort();
-      } catch {
-        // Ignore cleanup errors.
-      }
-      recognitionRef.current = null;
-    };
-  }, [tutorId]);
-
-  // ==========================================================
-  // CREATE CONVERSATION
-  // ==========================================================
-
-  useEffect(() => {
-    let cancelled = false;
-
-    const createConversation = async () => {
-      try {
-        logTutorEvent('session setup started', {
-          apiUrl: API_URL,
-          tutor: profile.label,
-          lessonId: lessonId || null,
-        });
-        const avatarsResponse = await fetch(`${API_URL}/avatars`, { credentials: 'include' });
-        logTutorEvent('avatars request completed', { status: avatarsResponse.status });
-        if (avatarsResponse.status === 401) {
-          console.warn(LOG_PREFIX, 'session setup requires login');
-          navigate('/login', { replace: true });
-          return;
-        }
-        const avatarsData = await avatarsResponse.json();
-        if (!avatarsResponse.ok || !avatarsData.success) throw new Error(avatarsData.message || 'Unable to load tutors');
-        const avatar = avatarsData.avatars.find((item) => item.name === AVATAR_NAMES[tutorId]);
-        if (!avatar) throw new Error('Selected tutor is unavailable. Please seed the database.');
-        logTutorEvent('tutor avatar selected', { avatarId: avatar.id, tutor: avatar.name });
-        if (cancelled) return;
-        const selection = await fetch(`${API_URL}/avatars/me`, {
-          method: 'PUT', credentials: 'include', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ avatarId: avatar.id }),
-        });
-        logTutorEvent('avatar selection completed', { status: selection.status });
-        if (!selection.ok) throw new Error('Unable to select tutor');
-        if (cancelled) return;
-        const response = await fetch(`${API_URL}/conversations`, {
-          method: 'POST',
-          credentials: 'include',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ title: `${profile.label} Math Session` }),
-        });
-
-        const data = await response.json();
-        logTutorEvent('conversation request completed', { status: response.status });
-
-        if (!response.ok || !data.success) {
-          throw new Error(data.message || 'Failed to create conversation');
-        }
-
-        if (cancelled) return;
-
-        setConversationId(data.conversation.id);
-        setIsSessionReady(true);
-        logTutorEvent('session ready', { conversationId: data.conversation.id });
-      } catch (error) {
-        if (cancelled) return;
-
-        console.error(LOG_PREFIX, 'session setup failed', error);
-        setIsSessionReady(false);
-        showNotice('I could not start the math session. Please try again.');
-      }
-    };
-
-    createConversation();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [lessonId, profile.label, tutorId, navigate]);
-
-  // ==========================================================
-  // TEXT TO SPEECH (basic browser voice, sentence queue)
-  // ==========================================================
-
-  const stopSpeaking = () => {
-    logTutorEvent('speech stopped');
-    speakTokenRef.current += 1;
-    pendingSpeechRef.current = 0;
-
-    if ('speechSynthesis' in window) {
-      const synth = window.speechSynthesis;
-      if (synth.speaking || synth.pending) synth.cancel();
-    }
-
-    setIsSpeaking(false);
-  };
-
-  // Adds text to the end of the speech queue WITHOUT interrupting what is
-  // already being said. Each sentence is its own utterance, which starts
-  // speaking sooner and avoids Chrome cutting off long utterances.
-  const enqueueSpeech = (text) => {
-    const speechText = text?.trim();
-    if (!speechText) {
-      logTutorEvent('speech skipped', { reason: 'empty text' });
-      return;
-    }
-    if (!('speechSynthesis' in window)) {
-      console.warn(LOG_PREFIX, 'speech synthesis unavailable');
-      return;
-    }
-
-    const token = speakTokenRef.current;
-    const sentences = splitSentences(speechText);
-    logTutorEvent('speech queued', { sentenceCount: sentences.length });
-
-    sentences.forEach((sentence) => {
-      const utterance = new SpeechSynthesisUtterance(sentence);
-      utterance.lang = 'en-AU';
-      utterance.rate = 1;
-      utterance.pitch = 1;
-      utterance.volume = 1;
-
-      pendingSpeechRef.current += 1;
-
-      utterance.onstart = () => {
-        if (token !== speakTokenRef.current) return;
-        logTutorEvent('speech started');
-        setIsSpeaking(true);
-      };
-
-      const finish = () => {
-        if (token !== speakTokenRef.current) return;
-        pendingSpeechRef.current = Math.max(0, pendingSpeechRef.current - 1);
-        if (pendingSpeechRef.current === 0) {
-          logTutorEvent('speech finished');
-          setIsSpeaking(false);
-        }
-      };
-
-      utterance.onend = finish;
-
-      utterance.onerror = (event) => {
-        if (event.error !== 'canceled' && event.error !== 'interrupted') {
-          console.warn(LOG_PREFIX, 'speech synthesis error', { error: event.error });
-        }
-        finish();
-      };
-
-      window.speechSynthesis.speak(utterance);
-    });
-  };
-
-  // Replaces whatever is being said (used for greeting and error lines).
-  const speak = (text) => {
-    stopSpeaking();
-    enqueueSpeech(text);
-  };
-
-  // ==========================================================
-  // INITIAL GREETING (spoken only)
-  // ==========================================================
-
-  const greeting = studentName
-    ? profile.greeting.replace("G'day, I'm", `G'day, ${studentName}! I'm`)
-    : profile.greeting;
-
-  useEffect(() => {
-    if (isLoadingStudentName || hasGreetedRef.current) return;
-    hasGreetedRef.current = true;
-
-    speak(greeting);
-    // Speech is triggered once for this greeting, not for each render.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [greeting, isLoadingStudentName]);
-
-  // ==========================================================
-  // CLEANUP
-  // ==========================================================
-
-  useEffect(() => {
-    return () => {
-      abortRef.current?.abort();
-      stopSpeaking();
-
-      try {
-        recognitionRef.current?.abort();
-      } catch {
-        // Ignore cleanup errors.
-      }
-
-      if (noticeTimeoutRef.current) clearTimeout(noticeTimeoutRef.current);
-    };
-  }, []);
-
-  // Stops the current answer: cancels the network stream and the voice.
-  const cancelTutorResponse = () => {
-    logTutorEvent('tutor response cancelled', {
-      hadActiveRequest: Boolean(abortRef.current),
-    });
-    abortRef.current?.abort();
-    abortRef.current = null;
-    setIsThinking(false);
-    stopSpeaking();
-  };
-
-  // ==========================================================
-  // HANDLE STUDENT MESSAGE (streaming, spoken only)
-  // ==========================================================
-
-  const handleStudentMessage = async (text) => {
-    const cleanText = text?.trim();
-
-    if (!cleanText) {
-      logTutorEvent('student message ignored', { reason: 'empty text' });
-      return;
-    }
-
-    if (!conversationId || !isSessionReady) {
-      logTutorEvent('student message blocked', { reason: 'session not ready' });
-      showNotice('Your tutor is still getting ready. Please try again in a moment.');
-      return;
-    }
-
-    logTutorEvent('student message submitted', { characterCount: cleanText.length });
-    // A new question replaces any answer that is still streaming or speaking.
-    cancelTutorResponse();
-
-    setIsThinking(true);
-
-    const controller = new AbortController();
-    abortRef.current = controller;
-
-    let partCount = 0;
-    let receivedAnyPart = false;
-
-    // Queues each part for speech right away.
-    const handlePart = (part) => {
-      if (controller.signal.aborted) return;
-
-      if (part.type === 'error') {
-        throw new Error(part.message || 'Tutor stream failed');
-      }
-
-      if (!['message', 'step', 'answer', 'hint', 'encouragement'].includes(part.type)) {
-        return; // ignore 'done' and unknown types
-      }
-
-      if (!receivedAnyPart) setIsThinking(false);
-      receivedAnyPart = true;
-      partCount += 1;
-      logTutorEvent('tutor response part received', {
-        type: part.type,
-        partNumber: partCount,
-      });
-
-      enqueueSpeech(partToSpeech(part));
-    };
-
-    try {
-      const response = await fetch(`${API_URL}/tutor/message`, {
-        method: 'POST',
-        credentials: 'include',
-        signal: controller.signal,
-        headers: {
-          'Content-Type': 'application/json',
-          Accept: 'application/x-ndjson, application/json',
-        },
-        body: JSON.stringify({
-          conversationId,
-          lessonId,
-          message: cleanText,
-        }),
-      });
-
-      const contentType = response.headers.get('content-type') || '';
-      logTutorEvent('tutor request completed', {
-        status: response.status,
-        contentType,
-        streaming: !contentType.includes('application/json'),
-      });
-
-      // ---- Fallback: backend still returns one complete JSON object ----
-      if (!response.ok || contentType.includes('application/json')) {
-        const data = await response.json();
-
-        if (!response.ok || !data.success) {
-          throw new Error(data.message || 'Tutor request failed');
-        }
-
-        const tutor = data.response?.tutor;
-        if (!tutor) throw new Error('Tutor returned an invalid response');
-
-        const parts = tutorToParts(tutor);
-        parts.forEach(handlePart);
-        setIsThinking(false);
-        logTutorEvent('tutor response completed', { mode: 'json', partCount: parts.length });
-        return;
-      }
-
-      // ---- Streaming: one JSON object per line (NDJSON) ----
-      if (!response.body) throw new Error('Streaming is not supported by this browser');
-
-      const reader = response.body.getReader();
-      const decoder = new TextDecoder();
-      let buffer = '';
-      let chunkCount = 0;
-
-      const processLine = (line) => {
-        const trimmed = line.trim();
-        if (!trimmed) return;
-        handlePart(JSON.parse(trimmed));
-      };
-
-      while (true) {
-        const { value, done } = await reader.read();
-        if (done) break;
-
-        chunkCount += 1;
-        buffer += decoder.decode(value, { stream: true });
-
-        const lines = buffer.split('\n');
-        buffer = lines.pop() ?? ''; // keep the incomplete last line
-
-        lines.forEach(processLine);
-      }
-
-      buffer += decoder.decode();
-      processLine(buffer);
-
-      if (!receivedAnyPart) throw new Error('Tutor returned an empty response');
-
-      setIsThinking(false);
-      logTutorEvent('tutor response completed', {
-        mode: 'stream',
-        chunkCount,
-        partCount,
-        receivedAnyPart,
-      });
-    } catch (error) {
-      if (error.name === 'AbortError' || controller.signal.aborted) {
-        logTutorEvent('tutor request aborted');
-        return;
-      }
-
-      console.error(LOG_PREFIX, 'tutor request failed', error);
-
-      setIsThinking(false);
-
-      if (receivedAnyPart) {
-        showNotice('The answer was cut short. Ask again if something is missing.');
-      } else {
-        speak("Sorry! I had a little trouble thinking about that question. Let's try again.");
-        showNotice('Something went wrong while talking to your math tutor.');
-      }
-    } finally {
-      if (abortRef.current === controller) abortRef.current = null;
-    }
-  };
-
-  useEffect(() => {
-    handleStudentMessageRef.current = handleStudentMessage;
-  });
-
-  // ==========================================================
-  // MICROPHONE
-  // ==========================================================
-
-  const toggleMic = () => {
-    if (!isSessionReady) {
-      logTutorEvent('microphone action blocked', { reason: 'session not ready' });
-      showNotice('Your tutor is still getting ready. Please wait a moment.');
-      return;
-    }
-
-    if (!micSupported) {
-      logTutorEvent('microphone action blocked', { reason: 'browser unsupported' });
-      showNotice("Voice input isn't available in this browser. Try Chrome on desktop or Android.");
-      return;
-    }
-
-    if (isListening) {
-      logTutorEvent('microphone stopping');
-      try {
-        recognitionRef.current?.stop();
-      } catch {
-        // Ignore stop errors.
-      }
-      setIsListening(false);
-    } else {
-      logTutorEvent('microphone starting');
-      // Student wants to talk: stop the tutor's voice and any answer still streaming.
-      cancelTutorResponse();
-
-      try {
-        recognitionRef.current?.start();
-        setIsListening(true);
-        logTutorEvent('microphone listening');
-      } catch (error) {
-        console.warn(LOG_PREFIX, 'could not start speech recognition', error);
-        setIsListening(false);
-      }
-    }
-  };
-
-  // ==========================================================
-  // TEXT SUBMIT
-  // ==========================================================
-
-  const handleTextSubmit = (event) => {
-    event.preventDefault();
-
-    const value = textInput.trim();
-
-    if (!value) {
-      logTutorEvent('text message ignored', { reason: 'empty text' });
-      return;
-    }
-
-    if (!isSessionReady) {
-      logTutorEvent('text message blocked', { reason: 'session not ready' });
-      showNotice('Your tutor is still getting ready. Please wait a moment.');
-      return;
-    }
-
-    if (isListening) {
-      try {
-        recognitionRef.current?.stop();
-      } catch {
-        // Ignore stop errors.
-      }
-      setIsListening(false);
-    }
-
-    setTextInput('');
-    handleStudentMessage(value);
-  };
-
-  const requestExample = () => {
-    handleStudentMessage('Can you show me a step-by-step example?');
-  };
-
-  // ==========================================================
-  // RENDER
-  // ==========================================================
-
+function QuestionFigure({ question }) {
+  if (!question?.visual) return null;
   return (
-    <section
-      className="ts-root"
-      style={{
-        '--accent': profile.color,
-        background: palette.paper,
-        backgroundImage: `url("${practiceBackground}")`,
-        backgroundPosition: 'center top',
-        backgroundRepeat: 'no-repeat',
-        backgroundSize: 'cover',
-        display: 'flex',
-        flexDirection: 'column',
-        fontFamily: fontBody,
-        color: palette.ink,
-      }}
-    >
-      <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Nunito:wght@400;600;700;800;900&display=swap');
+    <figure className="lesson-game-figure">
+      <span aria-hidden="true">🧩</span>
+      <figcaption>{question.visual}</figcaption>
+    </figure>
+  );
+}
 
-        .ts-root {
-          height: 100vh;
-          height: 100dvh;
-          min-height: 0;
-          overflow: hidden;
-          position: relative;
-          background-position: center top !important;
-        }
+function requestLessonAttempt(lessonId, signal) {
+  return practiceRequest('/lesson-sessions/start', {
+    method: 'POST',
+    signal,
+    body: JSON.stringify({ lessonId }),
+  });
+}
 
-        .ts-header {
-          justify-content: space-between !important;
-          background: transparent !important;
-          backdrop-filter: none;
-          -webkit-backdrop-filter: none;
-        }
-
-        .ts-header-label {
-          display: none !important;
-        }
-
-        .ts-status-text {
-          z-index: 3;
-          max-width: calc(100vw - 32px);
-        }
-
-        .ts-text-input::placeholder {
-          color: ${palette.slate};
-          opacity: 0.8;
-        }
-
-        .focus-ring:focus-visible {
-          outline: 2px solid var(--accent, var(--color-border));
-          outline-offset: 2px;
-        }
-        .focus-ring:focus:not(:focus-visible) {
-          outline: none;
-        }
-
-        @media (prefers-reduced-motion: reduce) {
-          *, *::before, *::after {
-            animation-duration: 0.01ms !important;
-            animation-iteration-count: 1 !important;
-            transition-duration: 0.01ms !important;
-          }
-        }
-
-        @media (min-width: 901px) and (max-width: 1200px) {
-          .ts-avatar-area {
-            height: 280px !important;
-          }
-
-          .ts-avatar-stage {
-            right: 6% !important;
-            top: 230px !important;
-          }
-        }
-
-        @media (max-width: 900px) {
-          .ts-header {
-            padding: 8px 14px !important;
-            min-height: 48px;
-            box-sizing: border-box;
-          }
-
-          .ts-avatar-area {
-            height: 150px !important;
-            padding: 0 12px !important;
-            justify-content: flex-end !important;
-          }
-
-          .ts-status-text {
-            position: absolute !important;
-            left: 50% !important;
-            bottom: -34px !important;
-            transform: translateX(-50%) !important;
-            margin: 0 !important;
-            padding: 9px 14px !important;
-            width: max-content;
-            max-width: calc(100vw - 36px) !important;
-            box-sizing: border-box;
-            justify-content: center;
-            color: #080713 !important;
-            background: rgba(255, 255, 255, 0.98);
-            border: 1px solid #e6e0ff;
-            border-radius: 14px;
-            box-shadow: 0 4px 14px rgba(55, 35, 150, 0.12);
-            font-size: 0.9rem !important;
-            line-height: 1.35;
-            text-align: center;
-          }
-
-          .ts-avatar-stage {
-            right: 7% !important;
-            top: 82px !important;
-            transform: scale(0.78);
-            transform-origin: top right;
-          }
-        }
-
-        @media (max-width: 575px) {
-          .ts-header { padding: 7px 12px !important; }
-          .ts-avatar-area { height: 138px !important; }
-          .ts-avatar-stage { display: none !important; }
-          .ts-status-text {
-            bottom: -34px !important;
-            font-size: 0.84rem !important;
-            padding: 8px 12px !important;
-          }
-          .ts-dock { padding: 8px 12px calc(12px + env(safe-area-inset-bottom)) !important; }
-          .ts-text-input { font-size: 0.9rem !important; padding: 11px 14px !important; }
-          .ts-send-btn { width: 40px !important; height: 40px !important; }
-          .ts-mic-btn { width: 48px !important; height: 48px !important; }
-          .ts-notice {
-            left: 12px !important;
-            right: 12px !important;
-            transform: none !important;
-            max-width: none !important;
-          }
-        }
-      `}</style>
-
-      {/* Header */}
-      <div
-        className="ts-header"
-        style={{
-          flex: 'none',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          padding: '12px 20px',
-          background: 'transparent',
-          borderBottom: 'none',
-          boxShadow: 'none',
-          zIndex: 20,
-        }}
-      >
-        <motion.button
-          type="button"
-          onClick={() => navigate(-1)}
-          whileHover={{ x: -2, scale: 1.04 }}
-          whileTap={{ scale: 0.92 }}
-          className="focus-ring"
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '6px',
-            background: palette.paper,
-            border: `2px solid ${palette.mist}`,
-            color: palette.ink,
-            fontFamily: fontDisplay,
-            fontWeight: 700,
-            fontSize: '0.95rem',
-            cursor: 'pointer',
-            padding: '8px 16px 8px 10px',
-            borderRadius: '999px',
-          }}
-        >
-          <ArrowLeft size={18} />
-          Back
-        </motion.button>
-
-        <motion.button
-          type="button"
-          onClick={() => navigate('/')}
-          whileHover={{ scale: 1.04 }}
-          whileTap={{ scale: 0.92 }}
-          className="focus-ring"
-          aria-label="Go to home"
-          title="Home"
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '6px',
-            minHeight: '44px',
-            background: palette.paper,
-            border: `2px solid ${palette.mist}`,
-            color: palette.ink,
-            fontFamily: fontDisplay,
-            fontWeight: 700,
-            fontSize: '0.95rem',
-            cursor: 'pointer',
-            padding: '8px 16px 8px 10px',
-            borderRadius: '999px',
-          }}
-        >
-          <Home size={18} />
-          Home
-        </motion.button>
-
-        <div
-          className="ts-header-label"
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-            fontFamily: fontDisplay,
-            fontWeight: 800,
-            color: palette.ink,
-            fontSize: '1.15rem',
-          }}
-        >
-          {profile.label}
-          <span
-            className="ts-header-status"
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px',
-              fontSize: '0.72rem',
-              fontFamily: fontBody,
-              color: 'var(--color-on-primary)',
-              fontWeight: 800,
-              background: isSpeaking
-                ? profile.color
-                : isListening
-                ? palette.listening
-                : palette.slate,
-              padding: '4px 10px',
-              borderRadius: '999px',
-            }}
-          >
-            <span
-              style={{
-                width: 7,
-                height: 7,
-                borderRadius: '50%',
-                background: 'var(--color-surface)',
-              }}
-            />
-            {isSpeaking ? 'Speaking' : isListening ? 'Listening' : 'Ready'}
-          </span>
-        </div>
+function GameResults({ result, onRetry, speaking, onSpeak }) {
+  const stars = result.score >= 90 ? 3 : result.score >= 70 ? 2 : result.score >= 40 ? 1 : 0;
+  const review = result.reviews || [];
+  return (
+    <section className="lesson-game-results" aria-live="polite">
+      <div className="lesson-game-results-icon" aria-hidden="true">{result.score >= 70 ? '🏆' : '🌱'}</div>
+      <p className="lesson-game-eyebrow">GRADE {result.grade} · {result.subject}</p>
+      <h2>{result.score >= 70 ? 'Brilliant learning!' : 'Every try helps you grow!'}</h2>
+      <p className="lesson-game-result-title">{result.title}</p>
+      <div className="lesson-game-score">{result.score}<span>%</span></div>
+      <p className="lesson-game-score-copy">
+        {result.correct} of {result.total} correct on the first try · {result.solved} solved with practice
+      </p>
+      <div className="lesson-game-stars" aria-label={`${stars} stars earned`}>
+        {[1, 2, 3].map((star) => <span key={star} aria-hidden="true">{star <= stars ? '⭐' : '☆'}</span>)}
       </div>
-
-      {/* Tutor avatar and status */}
-      <div
-        className="ts-avatar-area"
-        style={{
-          flex: 'none',
-          position: 'relative',
-          height: `${avatarSize + 50}px`,
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          padding: '14px 20px 8px',
-        }}
-      >
-        <div
-          className="ts-avatar-stage"
-          style={{
-            position: 'absolute',
-            right: '18%',
-            top: '110px',
-          }}
-        >
-          <TutorAvatar
-            tutorId={tutorId}
-            speaking={isSpeaking}
-            size={avatarSize}
-            reducedMotion={reducedMotion}
-          />
-        </div>
-
-        <div
-          className="ts-status-text"
-          style={{
-            position: 'absolute',
-            left: '50%',
-            bottom: '8px',
-            transform: 'translateX(-50%)',
-            fontFamily: fontDisplay,
-            fontSize: '1rem',
-            fontWeight: 700,
-            color: palette.ink,
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-            minHeight: '20px',
-            textAlign: 'center',
-          }}
-        >
-          {isSpeaking ? (
-            <>
-              <SoundBars active reducedMotion={reducedMotion} color={profile.color} height={14} />
-              {profile.label} is speaking…
-            </>
-          ) : isListening ? (
-            <>
-              <SoundBars
-                active
-                reducedMotion={reducedMotion}
-                color={palette.listening}
-                height={14}
-              />
-              Listening…
-            </>
-          ) : isThinking ? (
-            <>
-              <ThinkingDots color={profile.color} reducedMotion={reducedMotion} />
-              {profile.label} is thinking…
-            </>
-          ) : (
-            `Talk or type to chat with ${profile.label}`
-          )}
-        </div>
+      <div className="lesson-game-result-actions">
+        <button className="lesson-game-button" type="button" onClick={onRetry}>
+          <RotateCcw size={18} /> Play this lesson again
+        </button>
+        <Link className="lesson-game-button lesson-game-button-secondary" to="/practice/progress">
+          See my progress <ArrowRight size={18} />
+        </Link>
       </div>
-
-      {/* Spacer keeps the input dock at the bottom now that the chat is gone */}
-      <div style={{ flex: 1, minHeight: 0 }} />
-
-      {/* Notice */}
-      <AnimatePresence>
-        {notice && (
-          <motion.div
-            initial={{ opacity: 0, y: 14, scale: 0.96 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 8, scale: 0.96 }}
-            transition={{ duration: 0.25, ease: easeOut }}
-            role="alert"
-            className="ts-notice"
-            style={{
-              position: 'fixed',
-              bottom: '150px',
-              left: '50%',
-              transform: 'translateX(-50%)',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '9px',
-              padding: '11px 18px',
-              borderRadius: '14px',
-              background: palette.ink,
-              color: 'var(--color-on-primary)',
-              fontFamily: fontBody,
-              fontSize: '0.85rem',
-              fontWeight: 600,
-              boxShadow: shadow.lg,
-              zIndex: 60,
-              maxWidth: '86vw',
-              textAlign: 'center',
-            }}
-          >
-            <AlertCircle size={16} color={profile.color} style={{ flexShrink: 0 }} />
-            {notice}
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* Input dock */}
-      <div
-        className="ts-dock"
-        style={{
-          flex: 'none',
-          padding: '10px 20px calc(16px + env(safe-area-inset-bottom))',
-          background: palette.paper,
-          borderTop: `1px solid ${palette.mist}`,
-          zIndex: 40,
-        }}
-      >
-        <div
-          style={{
-            maxWidth: '680px',
-            margin: '0 auto',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '10px',
-          }}
-        >
-          <div style={{ display: 'flex' }}>
-            <motion.button
-              type="button"
-              onClick={requestExample}
-              disabled={!isSessionReady || isThinking}
-              whileHover={{ scale: 1.03, y: -1 }}
-              whileTap={{ scale: 0.97 }}
-              className="focus-ring"
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '6px',
-                padding: '7px 14px',
-                borderRadius: '999px',
-                border: `2px solid ${profile.color}`,
-                background: profile.soft,
-                color: profile.deep,
-                fontFamily: fontDisplay,
-                fontWeight: 700,
-                fontSize: '0.85rem',
-                cursor: 'pointer',
-              }}
-            >
-              <Sparkles size={15} color={profile.deep} />
-              Show me an example!
-            </motion.button>
-          </div>
-
-          <form
-            onSubmit={handleTextSubmit}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '10px',
-              width: '100%',
-            }}
-          >
-            <div
-              style={{
-                flex: 1,
-                display: 'flex',
-                alignItems: 'center',
-                background: palette.card,
-                border: `2.5px solid ${palette.mist}`,
-                borderRadius: '999px',
-                boxShadow: shadow.md,
-                paddingRight: '6px',
-              }}
-            >
-              <input
-                type="text"
-                value={textInput}
-                onChange={(e) => setTextInput(e.target.value)}
-                placeholder={`Ask ${profile.label} something…`}
-                aria-label="Type a message"
-                className="focus-ring ts-text-input"
-                style={{
-                  flex: 1,
-                  minWidth: 0,
-                  border: 'none',
-                  outline: 'none',
-                  background: 'transparent',
-                  padding: '13px 20px',
-                  fontFamily: fontBody,
-                  fontWeight: 700,
-                  fontSize: '1rem',
-                  color: palette.ink,
-                }}
-              />
-              <motion.button
-                type="submit"
-                disabled={!textInput.trim() || !isSessionReady || isThinking}
-                whileHover={textInput.trim() ? { scale: 1.06 } : {}}
-                whileTap={textInput.trim() ? { scale: 0.94 } : {}}
-                aria-label="Send message"
-                className="focus-ring ts-send-btn"
-                style={{
-                  width: '44px',
-                  height: '44px',
-                  borderRadius: '50%',
-                  border: 'none',
-                  flexShrink: 0,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  background: textInput.trim() ? profile.buttonGradient : palette.mist,
-                  color: 'var(--color-on-primary)',
-                  cursor: textInput.trim() ? 'pointer' : 'not-allowed',
-                  boxShadow: textInput.trim() ? `0 4px 0 ${profile.deep}` : 'none',
-                }}
-              >
-                <Send size={18} color={textInput.trim() ? 'var(--color-surface)' : palette.faint} />
-              </motion.button>
+      <div className="lesson-game-review">
+        <h3>Let’s review what you learned ✨</h3>
+        {review.map((item, index) => (
+          <article className={`lesson-game-review-item ${item.correct ? 'is-correct' : 'needs-practice'}`} key={item.id}>
+            <div className="lesson-game-review-heading">
+              {item.correct ? <CheckCircle2 size={20} /> : <XCircle size={20} />}
+              <span>Question {index + 1} · {item.correct ? 'First-try star!' : item.solved ? 'Solved after a retry' : 'Keep practising'}</span>
             </div>
-
-            <motion.button
-              type="button"
-              onClick={toggleMic}
-              disabled={!isSessionReady || isThinking || !micSupported}
-              whileHover={{ scale: 1.06 }}
-              whileTap={{ scale: 0.94 }}
-              className="focus-ring ts-mic-btn"
-              aria-label={
-                !isSessionReady
-                  ? 'Tutor is still connecting'
-                  : !micSupported
-                  ? 'Voice input not supported'
-                  : isListening
-                  ? 'Stop listening'
-                  : 'Start voice input'
-              }
-              style={{
-                position: 'relative',
-                width: '56px',
-                height: '56px',
-                borderRadius: '50%',
-                border: 'none',
-                flexShrink: 0,
-                background: !isSessionReady
-                  ? palette.faint
-                  : !micSupported
-                  ? palette.slate
-                  : isListening
-                  ? 'var(--color-primary)'
-                  : profile.buttonGradient,
-                color: 'var(--color-on-primary)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                cursor: isSessionReady && micSupported ? 'pointer' : 'not-allowed',
-                opacity: isSessionReady ? 1 : 0.6,
-                boxShadow: isListening ? '0 5px 0 var(--color-accent)' : `0 5px 0 ${profile.deep}`,
-              }}
-            >
-              {isListening ? <MicOff size={22} color="var(--color-surface)" /> : <Mic size={22} color="var(--color-surface)" />}
-
-              {isListening && !reducedMotion && (
-                <>
-                  <motion.span
-                    animate={{ opacity: [0.5, 0], scale: [1, 1.8] }}
-                    transition={{ duration: 1.2, repeat: Infinity, ease: 'easeOut' }}
-                    style={{
-                      position: 'absolute',
-                      inset: 0,
-                      borderRadius: '50%',
-                      border: '3px solid var(--color-border)',
-                    }}
-                  />
-                  <motion.span
-                    animate={{ opacity: [0.5, 0], scale: [1, 1.8] }}
-                    transition={{ duration: 1.2, repeat: Infinity, ease: 'easeOut', delay: 0.4 }}
-                    style={{
-                      position: 'absolute',
-                      inset: 0,
-                      borderRadius: '50%',
-                      border: '3px solid var(--color-border)',
-                    }}
-                  />
-                </>
-              )}
-            </motion.button>
-          </form>
-        </div>
+            <p>{item.prompt}</p>
+            <strong>Answer: {item.answer}{item.unit ? ` ${item.unit}` : ''}</strong>
+            <small>{item.explanation}</small>
+          </article>
+        ))}
       </div>
+      <button className="lesson-game-speak" type="button" onClick={onSpeak} aria-label={speaking ? 'Tutor is speaking' : 'Hear your result'}>
+        {speaking ? <VolumeX size={18} /> : <Volume2 size={18} />} Hear your result
+      </button>
     </section>
   );
-};
+}
 
-export default TutorSession;
+export default function PracticeSessions() {
+  const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
+  const lessonId = searchParams.get('lesson') || '';
+  const [tutorId] = useState(tutorFromStorage);
+  const [student, setStudent] = useState(null);
+  const [attempt, setAttempt] = useState(null);
+  const [phase, setPhase] = useState(lessonId ? 'loading' : 'error');
+  const [questionIndex, setQuestionIndex] = useState(0);
+  const [selectedAnswer, setSelectedAnswer] = useState('');
+  const [feedback, setFeedback] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(lessonId ? '' : 'This practice game needs a lesson. Please return to your tutor and choose a lesson first.');
+  const [result, setResult] = useState(null);
+  const [speaking, setSpeaking] = useState(false);
+
+  const speak = useCallback((text) => {
+    if (!('speechSynthesis' in window) || typeof window.SpeechSynthesisUtterance !== 'function') return;
+    window.speechSynthesis.cancel();
+    const utterance = new window.SpeechSynthesisUtterance(text);
+    utterance.lang = 'en-US';
+    utterance.rate = 0.92;
+    utterance.onend = () => setSpeaking(false);
+    utterance.onerror = () => setSpeaking(false);
+    setSpeaking(true);
+    window.speechSynthesis.speak(utterance);
+  }, []);
+
+  const cancelSpeech = useCallback(() => {
+    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    setSpeaking(false);
+  }, []);
+
+  const startAttempt = useCallback(async (signal) => {
+    try {
+      const data = await requestLessonAttempt(lessonId, signal);
+      if (signal?.aborted) return;
+      setStudent(data.student);
+      setAttempt(data.attempt);
+      setQuestionIndex(0);
+      setSelectedAnswer('');
+      setFeedback(null);
+      setResult(null);
+      setPhase('intro');
+    } catch (requestError) {
+      if (signal?.aborted) return;
+      if (requestError.status === 401) {
+        navigate('/login', { replace: true });
+        return;
+      }
+      setError(requestError.message || 'We could not load this lesson game. Please try again.');
+      setPhase('error');
+    }
+  }, [lessonId, navigate]);
+
+  useEffect(() => {
+    if (!lessonId) return undefined;
+    const controller = new AbortController();
+    requestLessonAttempt(lessonId, controller.signal)
+      .then((data) => {
+        if (controller.signal.aborted) return;
+        setStudent(data.student);
+        setAttempt(data.attempt);
+        setQuestionIndex(0);
+        setSelectedAnswer('');
+        setFeedback(null);
+        setError('');
+        setPhase('intro');
+      })
+      .catch((requestError) => {
+        if (controller.signal.aborted) return;
+        if (requestError.status === 401) {
+          navigate('/login', { replace: true });
+          return;
+        }
+        setError(requestError.message || 'We could not load this lesson game. Please try again.');
+        setPhase('error');
+      });
+    return () => {
+      controller.abort();
+      cancelSpeech();
+    };
+  }, [lessonId, navigate, cancelSpeech]);
+
+  const currentQuestion = attempt?.questions?.[questionIndex];
+
+  const beginGame = () => {
+    setPhase('playing');
+    if (attempt) {
+      const opening = `${attempt.title}. ${attempt.summary} Here is a quick example. ${attempt.example} First question. ${attempt.questions[0].prompt}`;
+      speak(opening);
+    }
+  };
+
+  const chooseAnswer = async (answer) => {
+    if (!attempt || !currentQuestion || busy || feedback?.correct) return;
+    setSelectedAnswer(answer);
+    setBusy(true);
+    setError('');
+    try {
+      const data = await practiceRequest('/lesson-sessions/answer', {
+        method: 'POST',
+        body: JSON.stringify({ token: attempt.token, questionId: currentQuestion.id, answer }),
+      });
+      setFeedback(data);
+      const unit = currentQuestion.unit ? ` ${currentQuestion.unit}` : '';
+      speak(data.correct
+        ? `${data.feedback} ${data.explanation}`
+        : `${data.feedback} The correct answer is ${data.correctAnswer}${unit}. ${data.explanation}`);
+    } catch (requestError) {
+      if (requestError.status === 401) navigate('/login', { replace: true });
+      setError(requestError.message || 'We could not check that answer. Please try again.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const nextQuestion = async () => {
+    if (!attempt || !feedback?.correct || busy) return;
+    if (questionIndex < attempt.questions.length - 1) {
+      const nextIndex = questionIndex + 1;
+      setQuestionIndex(nextIndex);
+      setSelectedAnswer('');
+      setFeedback(null);
+      setError('');
+      speak(`Question ${nextIndex + 1}. ${attempt.questions[nextIndex].prompt}`);
+      return;
+    }
+    setBusy(true);
+    setError('');
+    try {
+      const data = await practiceRequest('/lesson-sessions/submit', {
+        method: 'POST',
+        body: JSON.stringify({ token: attempt.token }),
+      });
+      setResult(data.result);
+      setPhase('complete');
+      speak(`You scored ${data.result.score} percent on ${data.result.title}. ${data.result.correct} out of ${data.result.total} correct on your first try. Great work!`);
+    } catch (requestError) {
+      if (requestError.status === 401) navigate('/login', { replace: true });
+      setError(requestError.message || 'We could not save your score. Please try again.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const retryQuestion = () => {
+    setSelectedAnswer('');
+    setFeedback(null);
+    setError('');
+  };
+
+  const replayLesson = () => {
+    cancelSpeech();
+    setPhase('loading');
+    setError('');
+    startAttempt();
+  };
+
+  const retryAttempt = () => {
+    setPhase('loading');
+    setError('');
+    startAttempt();
+  };
+
+  const hearLesson = () => {
+    if (!attempt) return;
+    speak(`${attempt.title}. ${attempt.summary} ${attempt.steps.join('. ')} For example: ${attempt.example}`);
+  };
+
+  return (
+    <main className="lesson-game-page" style={{ '--lesson-game-board': `url("${practiceBackground}")` }}>
+      <header className="lesson-game-header">
+        <Link to="/practice" className="lesson-game-brand" aria-label="Numora practice home">
+          <span aria-hidden="true">✦</span> Numora <small>PLAY & LEARN</small>
+        </Link>
+        <nav aria-label="Practice navigation">
+          <button type="button" className="lesson-game-nav-button" onClick={() => navigate(-1)}><ArrowLeft size={17} /> Back</button>
+          <Link to="/" className="lesson-game-nav-button"><Home size={17} /> Home</Link>
+        </nav>
+      </header>
+
+      <div className="lesson-game-layout">
+        {phase === 'loading' && <section className="lesson-game-message" role="status"><span>🧠</span><h1>Getting your lesson ready…</h1><p>Your grade and lesson are being checked.</p></section>}
+
+        {phase === 'error' && <section className="lesson-game-message lesson-game-error" role="alert">
+          <span>🛠️</span><h1>Let’s get your game ready</h1><p>{error}</p>
+          <div className="lesson-game-result-actions">
+            {lessonId && <button className="lesson-game-button" type="button" onClick={retryAttempt}><RotateCcw size={18} /> Try again</button>}
+            <button className="lesson-game-button lesson-game-button-secondary" type="button" onClick={() => navigate('/practice')}><ArrowLeft size={18} /> Back to practice</button>
+          </div>
+        </section>}
+
+        {attempt && student && phase !== 'loading' && phase !== 'error' && (
+          <>
+            <section className="lesson-game-heading">
+              <div>
+                <p className="lesson-game-eyebrow">GRADE {student.grade} · {attempt.subject}</p>
+                <h1>{attempt.title} <span aria-hidden="true">✨</span></h1>
+                <p>{attempt.summary}</p>
+              </div>
+              <div className="lesson-game-student-badge"><span aria-hidden="true">🎒</span><span>{student.name || 'Math Explorer'}<small>Grade {student.grade}</small></span></div>
+            </section>
+
+            <div className="lesson-game-main">
+              <section className="lesson-game-board">
+                {phase === 'intro' && (
+                  <div className="lesson-game-intro">
+                    <div className="lesson-game-intro-art" aria-hidden="true"><span>🧩</span><span>⭐</span><span>🎯</span></div>
+                    <p className="lesson-game-eyebrow">YOUR MINI LESSON</p>
+                    <h2>Learn it, then play it!</h2>
+                    <ol>{attempt.steps.map((step, index) => <li key={step}><span>{index + 1}</span>{step}</li>)}</ol>
+                    <div className="lesson-game-example"><Sparkles size={18} /><div><strong>Quick example</strong><p>{attempt.example}</p></div></div>
+                    <p className="lesson-game-challenge">Answer {attempt.questions.length} questions. You can retry any tricky one! 🌈</p>
+                    <button className="lesson-game-button" type="button" onClick={beginGame}>Let’s play! <ArrowRight size={18} /></button>
+                  </div>
+                )}
+
+                {phase === 'playing' && currentQuestion && (
+                  <div className="lesson-game-question" aria-live="polite">
+                    <div className="lesson-game-question-top">
+                      <p className="lesson-game-eyebrow">QUESTION {questionIndex + 1} OF {attempt.questions.length}</p>
+                      <span className="lesson-game-pill">{currentQuestion.difficulty} level</span>
+                    </div>
+                    <div className="lesson-game-progress" role="progressbar" aria-label="Lesson progress" aria-valuemin={0} aria-valuemax={attempt.questions.length} aria-valuenow={questionIndex + (feedback?.correct ? 1 : 0)}>
+                      <span style={{ width: `${((questionIndex + (feedback?.correct ? 1 : 0)) / attempt.questions.length) * 100}%` }} />
+                    </div>
+                    <h2>{currentQuestion.prompt}</h2>
+                    <QuestionFigure question={currentQuestion} />
+                    <div className="lesson-game-options" role="group" aria-label="Choose an answer">
+                      {currentQuestion.options.map((option, index) => {
+                        const chosen = selectedAnswer === option;
+                        const correctChoice = feedback?.correct && chosen;
+                        const incorrectChoice = feedback && !feedback.correct && chosen;
+                        return (
+                          <button
+                            key={`${currentQuestion.id}-${option}`}
+                            type="button"
+                            className={`lesson-game-option ${chosen ? 'is-selected' : ''} ${correctChoice ? 'is-right' : ''} ${incorrectChoice ? 'is-wrong' : ''}`}
+                            disabled={busy || Boolean(feedback?.correct)}
+                            onClick={() => chooseAnswer(option)}
+                          >
+                            <span>{String.fromCharCode(65 + index)}</span>
+                            <strong>{option}{currentQuestion.unit ? ` ${currentQuestion.unit}` : ''}</strong>
+                            {correctChoice && <Check size={19} />}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    {busy && <p className="lesson-game-status" role="status">Checking your answer…</p>}
+                    {error && <p className="lesson-game-inline-error" role="alert">{error}</p>}
+                    {feedback && !busy && (
+                      <div className={`lesson-game-feedback ${feedback.correct ? 'is-right' : 'is-wrong'}`} role="status">
+                        <span aria-hidden="true">{feedback.correct ? '🎉' : '💡'}</span>
+                        <div>
+                          <strong>{feedback.correct ? 'Brilliant! ⭐' : `Not quite! The answer is ${feedback.correctAnswer}${currentQuestion.unit ? ` ${currentQuestion.unit}` : ''}.`}</strong>
+                          <p>{feedback.explanation}</p>
+                        </div>
+                      </div>
+                    )}
+                    <div className="lesson-game-question-actions">
+                      {feedback?.correct
+                        ? <button className="lesson-game-button" type="button" disabled={busy} onClick={nextQuestion}>{questionIndex === attempt.questions.length - 1 ? 'See my score' : 'Next question'} <ArrowRight size={18} /></button>
+                        : feedback && <button className="lesson-game-button" type="button" onClick={retryQuestion}><RotateCcw size={18} /> Try again</button>}
+                    </div>
+                  </div>
+                )}
+
+                {phase === 'complete' && result && (
+                  <GameResults
+                    result={result}
+                    onRetry={replayLesson}
+                    speaking={speaking}
+                    onSpeak={() => speak(`You scored ${result.score} percent on ${result.title}. ${result.correct} out of ${result.total} correct on your first try. You solved ${result.solved} questions. Keep learning!`)}
+                  />
+                )}
+              </section>
+
+              <aside className="lesson-game-coach" aria-label="Your speaking math coach">
+                <div className="lesson-game-coach-art">
+                  <span className="lesson-game-coach-sparkle sparkle-one" aria-hidden="true">✦</span>
+                  <span className="lesson-game-coach-sparkle sparkle-two" aria-hidden="true">✧</span>
+                  <TutorAvatar tutorId={tutorId} speaking={speaking} size={154} />
+                </div>
+                <p className="lesson-game-coach-name">{tutorId === 'pandy' ? 'Pandy' : tutorId === 'koala' ? 'Koala' : 'Kanga'} <span>your coach</span></p>
+                <p className="lesson-game-coach-copy">{speaking ? 'I’m talking you through it!' : 'I’ll cheer you on and read the lesson aloud.'}</p>
+                <button className="lesson-game-speak" type="button" onClick={phase === 'complete' ? () => speak(`Your score is ${result?.score} percent. Keep practising and you will get even stronger!`) : hearLesson} disabled={!attempt || speaking}>
+                  {speaking ? <VolumeX size={17} /> : <Volume2 size={17} />} {speaking ? 'Speaking…' : 'Hear the lesson'}
+                </button>
+              </aside>
+            </div>
+          </>
+        )}
+      </div>
+    </main>
+  );
+}

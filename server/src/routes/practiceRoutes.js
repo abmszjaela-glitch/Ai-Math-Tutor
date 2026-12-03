@@ -1,10 +1,15 @@
 const express = require('express');
 const authenticate = require('../middleware/authMiddleware');
 const { catalog, latestMockResult, start, submit } = require('../controllers/practiceController');
+const lessonGame = require('../controllers/lessonGameController');
 const router = express.Router();
 router.use(authenticate);
 router.get('/catalog', catalog);
 router.get('/mock-results/latest', latestMockResult);
 router.post('/attempts', start);
 router.post('/submit', submit);
+router.post('/lesson-sessions/start', lessonGame.start);
+router.post('/lesson-sessions/answer', lessonGame.answer);
+router.post('/lesson-sessions/submit', lessonGame.submit);
+router.get('/lesson-sessions/progress', lessonGame.progress);
 module.exports = router;
