@@ -6,6 +6,7 @@ import { useNavigate } from 'react-router-dom';
 import TutorAvatar from './TutorAvatar';
 import { colors } from '../theme/colors';
 import practiceBackground from '../assets/img/tutor-session/Practice_ Learn and Explore.png';
+import { AlertCircle, ArrowLeft, Home, Mic, MicOff, Send, Sparkles, Volume2, VolumeX, Rocket } from 'lucide-react';
 
 const easeOut = [0.25, 0.1, 0.25, 1];
 const AVATAR_NAMES = { kanga: 'Kangaroo', pandy: 'Panda', koala: 'Koala' };
@@ -946,6 +947,11 @@ const TutorSession = () => {
   // STYLES
   // ==========================================================
 
+const goToPractice = () => {
+  cancelTutorResponse(); // stop the voice and any streaming answer before leaving
+  navigate(`/practice?lesson=${encodeURIComponent(lessonId)}`);
+};
+
   const tutorBubbleStyle = {
     maxWidth: '82%',
     padding: '14px 18px',
@@ -1136,6 +1142,25 @@ const TutorSession = () => {
             transform: none !important;
             max-width: none !important;
           }
+
+          .ts-practice-fab:hover { filter: brightness(1.05); }
+
+@media (max-width: 900px) {
+  .ts-practice-fab {
+    top: auto !important;
+    bottom: 170px !important;
+    margin-top: 0 !important;
+    right: 12px !important;
+    padding: 10px 14px 10px 10px !important;
+    font-size: 0.9rem !important;
+  }
+}
+
+@media (max-width: 575px) {
+  /* icon-only on small phones so it doesn't cover the chat */
+  .ts-practice-label { display: none; }
+  .ts-practice-fab { padding: 10px !important; }
+}
         }
       `}</style>
 
@@ -1499,6 +1524,68 @@ const TutorSession = () => {
 
         <div ref={messagesEndRef} />
       </div>
+
+
+      {/* Floating "Let's practice" button (only when a lesson is selected) */}
+<AnimatePresence>
+  {lessonId && (
+    <motion.button
+      type="button"
+      onClick={goToPractice}
+      className="focus-ring ts-practice-fab"
+      aria-label="Let's practice"
+      initial={{ opacity: 0, x: 60 }}
+      animate={
+        reducedMotion
+          ? { opacity: 1, x: 0 }
+          : { opacity: 1, x: 0, y: [0, -6, 0] }
+      }
+      exit={{ opacity: 0, x: 60 }}
+      transition={{
+        opacity: { duration: 0.3 },
+        x: { type: 'spring', stiffness: 260, damping: 22, delay: 0.4 },
+        y: { duration: 2.4, repeat: Infinity, ease: 'easeInOut', delay: 1 },
+      }}
+      whileHover={{ scale: 1.06 }}
+      whileTap={{ scale: 0.94 }}
+      style={{
+        position: 'fixed',
+        right: '16px',
+        top: '50%',
+        marginTop: '-34px',
+        zIndex: 50,
+        display: 'flex',
+        alignItems: 'center',
+        gap: '10px',
+        padding: '12px 18px 12px 12px',
+        borderRadius: '999px',
+        border: '3px solid var(--color-surface)',
+        background: profile.buttonGradient,
+        color: 'var(--color-on-primary)',
+        fontFamily: fontDisplay,
+        fontWeight: 800,
+        fontSize: '1rem',
+        cursor: 'pointer',
+        boxShadow: `0 5px 0 ${profile.deep}, 0 12px 24px rgba(0,0,0,0.18)`,
+      }}
+    >
+      <span
+        style={{
+          width: '38px',
+          height: '38px',
+          borderRadius: '50%',
+          background: 'rgba(255,255,255,0.22)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        <Rocket size={20} />
+      </span>
+      <span className="ts-practice-label">Let's practice!</span>
+    </motion.button>
+  )}
+</AnimatePresence>
 
       {/* Notice */}
       <AnimatePresence>
