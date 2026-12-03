@@ -519,17 +519,80 @@ const Header = ({ onMenuClick }) => {
                   Start Learning
                   <ArrowRight />
                 </motion.a>
+{/* Responsive Hamburger */}
+<div className="header__hamburger">
+  <motion.div
+    className="sidebar__toggle"
+    onClick={onMenuClick}
+    whileTap={{ scale: 0.9 }}
+    role="button"
+    tabIndex={0}
+    aria-label="Open navigation menu"
+    aria-expanded={false}
+    onKeyDown={(e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        onMenuClick();
+      }
+    }}
+  >
+    <Menu size={24} strokeWidth={2.2} />
+  </motion.div>
+</div>
 
-                {/* Mobile Hamburger */}
-                <div className="header__hamburger my-auto d-xl-none">
-                  <motion.div
-                    className="sidebar__toggle"
-                    onClick={onMenuClick}
-                    whileTap={{ scale: 0.85 }}
-                  >
-                    <Menu size={22} />
-                  </motion.div>
-                </div>
+<style>{`
+  .header__hamburger {
+    display: none;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    margin: auto 0;
+  }
+
+  .sidebar__toggle {
+    width: 46px;
+    height: 46px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 12px;
+    background: #f3f2ff;
+    color: #6558e8;
+    cursor: pointer;
+    transition: background 0.2s ease;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+
+  .sidebar__toggle:hover {
+    background: #e8e5ff;
+  }
+
+  .sidebar__toggle:focus-visible {
+    outline: 3px solid rgba(101, 88, 232, 0.4);
+    outline-offset: 3px;
+  }
+
+  @media (max-width: 1199px) {
+    .header__hamburger {
+      display: flex;
+    }
+  }
+
+  @media (max-width: 600px) {
+    .sidebar__toggle {
+      width: 44px;
+      height: 44px;
+    }
+  }
+
+  @media (max-width: 380px) {
+    .sidebar__toggle {
+      width: 40px;
+      height: 40px;
+    }
+  }
+`}</style>
 
               </div>
             </div>
