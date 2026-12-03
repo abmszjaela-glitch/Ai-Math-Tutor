@@ -1,9 +1,7 @@
 {
   "buildCommand": "npm run db:migrate && npm run build",
   "functions": {
-    "src/server.js": {
-      "includeFiles": "prisma/**"
-    }
+    "src/server.js": {}
   },
   "rewrites": [
     { "source": "/(.*)", "destination": "/src/server.js" }
