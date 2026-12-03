@@ -949,7 +949,7 @@ const TutorSession = () => {
 
 const goToPractice = () => {
   cancelTutorResponse(); // stop the voice and any streaming answer before leaving
-  navigate(`/practice?lesson=${encodeURIComponent(lessonId)}`);
+  navigate(`/practice-sessions?lesson=${encodeURIComponent(lessonId)}`);
 };
 
   const tutorBubbleStyle = {

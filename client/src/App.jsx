@@ -23,6 +23,7 @@ const PracticeProgress = lazy(() => import('./component/Practice/PracticeProgres
 import MainLayout from "./component/MainLayout";
 
 const PracticeProblems = lazy(() => import('./component/Practice/PracticeProblems'));
+const PracticeSessions = lazy(() => import('./component/PracticeSessions'));
 const MockTests = lazy(() => import('./component/Practice/MockTests'));
 const Home = lazy(() => import('./component/Home'));
 
@@ -92,6 +93,7 @@ const App = () => {
 <Route path="/map" element={<Map />} />
 
 <Route path="/practice" element={<PracticeProblems />} />
+<Route path="/practice-sessions" element={<PracticeSessions />} />
 <Route path="/practice/tests" element={<MockTests />} />
 <Route path="/practice/progress" element={<PracticeProgress />} />
 <Route path="*" element={<Navigate to="/" replace />} />
