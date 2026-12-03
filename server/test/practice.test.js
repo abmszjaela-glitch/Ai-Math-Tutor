@@ -67,6 +67,14 @@ test('blanks and malformed numbers are wrong; decimal equivalents are accepted',
 test('catalog is grade-specific and does not expose questions', async () => {
   const f = fixture(2), r = await f.call('catalog'); assert.equal(r.body.student.grade, 2); assert.equal(r.body.lessons.length, 8); assert.ok(r.body.lessons.every((l) => l.id.startsWith('g2-') && !l.questions));
 });
+test('catalog includes saved progress only for the current grade lessons', async () => {
+  const f = fixture(2), dbLessonId = 'grade-2-practice-patterns';
+  f.progress.set(dbLessonId, { lessonId: dbLessonId, score: 75, completed: false, attempts: 2 });
+  const { body } = await f.call('catalog');
+  const lesson = body.lessons.find((item) => item.id === 'g2-patterns');
+  assert.deepEqual(lesson.progress, f.progress.get(dbLessonId));
+  assert.ok(body.lessons.every((item) => item.id.startsWith('g2-')));
+});
 test('practice hides answers and explanations until submission', async () => {
   const f = fixture(), r = await f.call('start', { mode: 'practice', lessonId: 'g4-length' });
   assert.equal(r.statusCode, 201); assert.equal(r.body.attempt.questions.length, 6); assert.equal(r.body.attempt.deadline, null);

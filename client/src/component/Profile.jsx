@@ -272,6 +272,20 @@ const styles = `
     background: var(--color-surface);
     box-shadow: var(--shadow-card);
   }
+  .pf-lesson-coverage { margin: 20px 0; }
+  .pf-lesson-summary { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 18px; }
+  .pf-lesson-summary span { padding: 9px 13px; border-radius: 12px; background: var(--color-surface-soft); color: var(--color-text); font-size: 13px; }
+  .pf-lesson-summary strong { margin-right: 5px; color: var(--color-ink); }
+  .pf-lesson-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 12px; }
+  .pf-lesson-item { min-width: 0; padding: 16px; border: 1px solid var(--color-border); border-radius: 15px; background: var(--color-surface); }
+  .pf-lesson-item-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 9px; color: var(--color-text); font-size: 11px; font-weight: 700; }
+  .pf-lesson-status { flex: 0 0 auto; padding: 3px 8px; border-radius: 999px; background: var(--color-surface-soft); color: var(--color-primary); }
+  .pf-lesson-item h3 { margin: 0 0 6px; color: var(--color-ink); font-size: 15px; line-height: 1.35; }
+  .pf-lesson-item p { min-height: 38px; margin: 0 0 12px; color: var(--color-text); font-size: 12px; line-height: 1.5; }
+  .pf-lesson-score { display: flex; align-items: center; gap: 10px; }
+  .pf-lesson-score progress { width: 100%; height: 9px; accent-color: var(--color-primary); }
+  .pf-lesson-score strong { flex: 0 0 auto; color: var(--color-ink); font-size: 12px; }
+  .pf-lesson-details { display: flex; justify-content: space-between; gap: 8px; margin-top: 6px; color: var(--color-text); font-size: 11px; }
   .pf-preferences { display: grid; gap: 28px; }
   .pf-section-heading { margin-bottom: 20px; }
   .pf-section-heading h2 { margin: 0 0 5px; font-size: 19px; }
@@ -979,6 +993,10 @@ export default function Profile() {
   const [historyDateFilter, setHistoryDateFilter] = useState("all");
   const [historyTutorFilter, setHistoryTutorFilter] = useState("all");
   const [historySort, setHistorySort] = useState("newest");
+  const [lessonCoverage, setLessonCoverage] = useState(null);
+  const [lessonCoverageLoading, setLessonCoverageLoading] = useState(true);
+  const [lessonCoverageError, setLessonCoverageError] = useState("");
+  const [lessonCoverageRetry, setLessonCoverageRetry] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -1032,6 +1050,44 @@ export default function Profile() {
       controller.abort();
     };
   }, [navigate, loadRetry]);
+
+  useEffect(() => {
+    if (!profile?.id) return;
+    const controller = new AbortController();
+    let active = true;
+
+    const loadLessonCoverage = async () => {
+      setLessonCoverageLoading(true);
+      setLessonCoverageError("");
+      try {
+        const response = await fetch(`${API_URL}/practice/catalog`, {
+          credentials: "include",
+          signal: controller.signal,
+        });
+        if (response.status === 401) {
+          navigate("/login", { replace: true });
+          return;
+        }
+        const data = await response.json();
+        if (!response.ok || !data.success || !Array.isArray(data.lessons)) {
+          throw new Error(data.message || "Unable to load lesson progress");
+        }
+        if (active) setLessonCoverage(data);
+      } catch (loadError) {
+        if (loadError.name !== "AbortError" && active) {
+          setLessonCoverageError(loadError.message);
+        }
+      } finally {
+        if (active) setLessonCoverageLoading(false);
+      }
+    };
+
+    loadLessonCoverage();
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [profile?.id, profile?.grade?.number, navigate, lessonCoverageRetry]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -1223,6 +1279,13 @@ export default function Profile() {
     profile.avatar;
   const currentAvatarImage =
     currentAvatar?.imageUrl || tutorImages[currentAvatar?.name];
+  const practiceLessons = lessonCoverage?.lessons || [];
+  const startedLessonCount = practiceLessons.filter(
+    (lesson) => lesson.progress?.attempts > 0
+  ).length;
+  const masteredLessonCount = practiceLessons.filter(
+    (lesson) => lesson.progress?.completed
+  ).length;
   const hasChanges = Boolean(
     form.name !== (profile.name || "") ||
       form.email !== (profile.email || "") ||
@@ -1416,6 +1479,71 @@ export default function Profile() {
               )}
             </div>
           </div>
+        </section>
+
+        <section className="pf-card pf-lesson-coverage" aria-labelledby="pf-lesson-coverage-title">
+          <div className="pf-section-heading">
+            <h2 id="pf-lesson-coverage-title">Grade {profile.grade?.number} lesson progress</h2>
+            <p>Your saved attempts and best scores for lessons in your current grade.</p>
+          </div>
+          {lessonCoverageLoading ? (
+            <p role="status">Loading lesson progress...</p>
+          ) : lessonCoverageError ? (
+            <div className="pf-alert error" role="alert">
+              <span>{lessonCoverageError}</span>
+              <button
+                type="button"
+                className="pf-btn secondary"
+                onClick={() => setLessonCoverageRetry((attempt) => attempt + 1)}
+              >
+                Try again
+              </button>
+            </div>
+          ) : (
+            <>
+              <div className="pf-lesson-summary">
+                <span><strong>{startedLessonCount} / {practiceLessons.length}</strong> lessons tried</span>
+                <span><strong>{masteredLessonCount}</strong> mastered</span>
+              </div>
+              {practiceLessons.length ? (
+                <div className="pf-lesson-grid">
+                  {practiceLessons.map((lesson) => {
+                    const progress = lesson.progress;
+                    const score = progress?.score ?? null;
+                    const status = progress?.completed
+                      ? "Mastered"
+                      : progress?.attempts > 0
+                        ? "In progress"
+                        : "Not started";
+                    return (
+                      <article className="pf-lesson-item" key={lesson.id}>
+                        <div className="pf-lesson-item-heading">
+                          <span>{lesson.subject}</span>
+                          <span className="pf-lesson-status">{status}</span>
+                        </div>
+                        <h3>{lesson.title}</h3>
+                        <p>{lesson.summary}</p>
+                        <div className="pf-lesson-score">
+                          <progress
+                            value={score ?? 0}
+                            max={100}
+                            aria-label={`${lesson.title} best score`}
+                          />
+                          <strong>{score === null ? "—" : `${score}%`}</strong>
+                        </div>
+                        <div className="pf-lesson-details">
+                          <span>Best score</span>
+                          <span>{progress?.attempts || 0} attempts</span>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              ) : (
+                <p>No lessons are available for this grade yet.</p>
+              )}
+            </>
+          )}
         </section>
 
         {error && (
