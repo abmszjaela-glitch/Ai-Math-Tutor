@@ -321,12 +321,12 @@ export default function PracticeSessions() {
     <main
       className="lesson-game-page"
       style={{
-        background: '#fffdf9',
-        backgroundImage: `url("${practiceBackground}")`,
-        backgroundPosition: 'center top',
-        backgroundRepeat: 'no-repeat',
-        backgroundSize: 'cover',
-      }}
+  backgroundColor: '#fffdf9',
+  backgroundImage: `url("${practiceBackground}")`,
+  backgroundPosition: 'center top',
+  backgroundRepeat: 'no-repeat',
+  backgroundSize: 'contain',
+}}
     >
 
       <style>{`
@@ -350,7 +350,7 @@ export default function PracticeSessions() {
           position: relative;
           background-position: center top;
           background-repeat: no-repeat;
-          background-size: cover;
+background-size: contain;
           color: var(--game-text);
           font-family: inherit;
           box-sizing: border-box;
@@ -433,8 +433,10 @@ export default function PracticeSessions() {
         }
 
         .lesson-game-heading > div:first-child {
-          min-width: 0;
-        }
+  min-width: 0;
+  width: 65%;
+  max-width: 620px;
+}
 
         .lesson-game-heading h1 {
           margin: 8px 0 7px;
@@ -1290,7 +1292,13 @@ export default function PracticeSessions() {
         }
 
         /* Landscape tablets */
-
+@media (min-width: 681px) {
+  .lesson-game-page {
+    background-size: 100% auto;
+    background-position: center top;
+    background-repeat: no-repeat;
+  }
+}
         @media (min-width: 681px) and (max-width: 1100px)
           and (orientation: landscape) {
           .lesson-game-main {
@@ -1312,6 +1320,46 @@ export default function PracticeSessions() {
             transition-duration: .01ms !important;
           }
         }
+          /* Desktop and tablet layout improvements */
+
+@media (min-width: 851px) {
+  .lesson-game-page {
+    padding: 24px 32px 50px;
+  }
+
+  .lesson-game-heading {
+    padding: 25px 30px;
+  }
+
+  .lesson-game-heading > div:first-child {
+    width: 65%;
+    max-width: 620px;
+  }
+
+  .lesson-game-board {
+    padding: 30px;
+  }
+}
+
+/* iPad and smaller tablets */
+
+@media (min-width: 681px) and (max-width: 850px) {
+  .lesson-game-page {
+    padding: 18px 20px 35px;
+  }
+
+  .lesson-game-heading {
+    padding: 21px;
+  }
+
+  .lesson-game-heading > div:first-child {
+    width: 70%;
+  }
+
+  .lesson-game-board {
+    padding: 22px;
+  }
+}
       `}</style>
 
       {/* Navigation */}
