@@ -64,17 +64,22 @@ async function saveResult(student, lessons, result) {
     if (!grouped.has(review.lessonId)) grouped.set(review.lessonId, []);
     grouped.get(review.lessonId).push(review);
   }
+  const savedTopics = new Set();
   await prisma.$transaction(async (tx) => {
     for (const [lessonId, reviews] of grouped) {
       const lesson = lessons.find((item) => item.id === lessonId);
-      const topic = await tx.topic.upsert({
-        where: { id: `${student.gradeId}-${lesson.subject}` },
-        update: {}, create: { id: `${student.gradeId}-${lesson.subject}`, gradeId: student.gradeId, name: lesson.subject, description: `${lesson.subject} for Grade ${student.grade.number}` },
-      });
+      const topicId = `${student.gradeId}-${lesson.subject}`;
+      if (!savedTopics.has(topicId)) {
+        await tx.topic.upsert({
+          where: { id: topicId },
+          update: {}, create: { id: topicId, gradeId: student.gradeId, name: lesson.subject, description: `${lesson.subject} for Grade ${student.grade.number}` },
+        });
+        savedTopics.add(topicId);
+      }
       const dbLesson = await tx.lesson.upsert({
         where: { id: `${student.gradeId}-practice-${lesson.slug}` },
         update: { title: lesson.title, description: lesson.summary },
-        create: { id: `${student.gradeId}-practice-${lesson.slug}`, topicId: topic.id, title: lesson.title, description: lesson.summary, order: 100 + lessons.indexOf(lesson) },
+        create: { id: `${student.gradeId}-practice-${lesson.slug}`, topicId, title: lesson.title, description: lesson.summary, order: 100 + lessons.indexOf(lesson) },
       });
       const score = Math.round(reviews.filter((r) => r.correct).length / reviews.length * 100);
       const mastered = result.mode === "practice" && reviews.length === lesson.questions.length && score >= 70;
@@ -93,7 +98,7 @@ async function saveResult(student, lessons, result) {
         data: { attemptId: result.attemptId, studentId: student.id, result },
       });
     }
-  });
+  }, { maxWait: 10000, timeout: 15000 });
 }
 const submit = async (req, res) => {
   const input = submitSchema.safeParse(req.body);

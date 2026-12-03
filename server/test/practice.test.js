@@ -7,9 +7,9 @@ const jwt = require('jsonwebtoken');
 const bank = require('../src/data/practiceBank');
 const SECRET = 'practice-test-secret-at-least-32-characters';
 function fixture(grade = 4) {
-  const progress = new Map(), mockResults = new Map(); let transactions = 0; let failTransaction = false;
+  const progress = new Map(), mockResults = new Map(); let transactions = 0, topicUpserts = 0, failTransaction = false;
   const student = { id: 'student-1', name: 'Test Learner', gradeId: `grade-${grade}`, grade: { number: grade } };
-  const tx = { topic: { upsert: async (q) => q.create }, lesson: { upsert: async (q) => q.create }, studentProgress: {
+  const tx = { topic: { upsert: async (q) => { topicUpserts++; return q.create; } }, lesson: { upsert: async (q) => q.create }, studentProgress: {
     updateMany: async (q) => { const old = progress.get(q.where.lessonId); if (old && (q.where.OR ? old.score === null || old.score < q.data.score : old.completed === q.where.completed)) progress.set(q.where.lessonId, { ...old, ...q.data }); return { count: 1 }; },
     findMany: async () => [...progress.values()],
     findUnique: async (q) => progress.get(q.where.studentId_lessonId.lessonId) || null,
@@ -33,7 +33,7 @@ function fixture(grade = 4) {
     process: { env: { JWT_SECRET: SECRET } }, module, Date, Map, Set, Math, Object, Array,
   });
   async function call(action, body, userId = 'user-1') { const res = { statusCode: 200, status(code) { this.statusCode = code; return this; }, json(body) { this.body = body; return this; } }; await module.exports[action]({ userId, body }, res); return res; }
-  return { call, progress, mockResults, student, transactions: () => transactions, failNextSave: () => { failTransaction = true; } };
+  return { call, progress, mockResults, student, transactions: () => transactions, topicUpserts: () => topicUpserts, failNextSave: () => { failTransaction = true; } };
 }
 function correctAnswers(token) {
   const claims = jwt.decode(token); const questions = new Map(bank.getLessons(claims.grade).flatMap((l) => l.questions).map((q) => [q.id, q]));
@@ -99,6 +99,7 @@ test('mock test result is saved and can be retrieved after submission', async ()
   const f = fixture(), started = await f.call('start', { mode: 'mock', count: 12 }), token = started.body.attempt.token;
   const submitted = await f.call('submit', { token, answers: correctAnswers(token) });
   assert.equal(f.mockResults.size, 1);
+  assert.equal(f.topicUpserts(), 4);
   assert.equal([...f.mockResults.values()][0].result.score, 100);
   const latest = await f.call('latestMockResult');
   assert.deepEqual(latest.body.result, submitted.body.result);
